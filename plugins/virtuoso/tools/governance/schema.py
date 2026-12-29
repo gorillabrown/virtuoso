@@ -489,6 +489,20 @@ DEFAULT_ROLES: dict[str, dict] = {
         "origin": "generated",
         "label": "Guard receipts, copied at close-out (append-only)",
     },
+    "questionLog": {
+        # What the catfish asked, what was decided and what came of it: one JSON line per
+        # event, checked and stamped by `questions`, never rewritten. The catfish is its only
+        # writer and never decides. Opt-in; without it the log is a file outside the project.
+        "provider": "jsonl",
+        "authority": "evidence",
+        "mutability": "append-only",
+        "owner": "catfish",
+        "allowedWriters": ["catfish"],
+        "validation": "exists",
+        "classification": "active",
+        "origin": "authored",
+        "label": "Question log — the catfish's questions, answers and results (append-only)",
+    },
     "board": {
         # The interactive roadmap board: one self-contained page (Dashboard, Roadmap,
         # Completed) regenerated from the register, the ledger and the roadmap by every
@@ -588,8 +602,8 @@ DEFAULT_ROLES: dict[str, dict] = {
 
 #: Roles created by ``create`` on a brand-new workspace, in readme order.
 #:
-#: ``overlays``, ``epics``, ``holdingBay``, ``sessionRecords``, ``board`` and
-#: ``boardComments`` are deliberately not here. Each is opt-in: a
+#: ``overlays``, ``epics``, ``holdingBay``, ``sessionRecords``, ``questionLog``, ``board``
+#: and ``boardComments`` are deliberately not here. Each is opt-in: a
 #: project registers it when it first has something to put there, and until then `create`
 #: lays down no empty directory for it. Leaving a role out of this tuple is how the plugin says
 #: "supported, not assumed".

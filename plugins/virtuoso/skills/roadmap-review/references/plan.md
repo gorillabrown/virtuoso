@@ -1,7 +1,8 @@
 # Roadmap review — planning detail
 
 Serves `roadmap-review` SKILL.md Phase C: C.2 (workstreams and deliverables) and C.3
-(absorbing the open held entries and setting each item's path).
+(absorbing the open held entries, setting each item's path, and answering the open findings
+and board comments).
 
 ## C.2 Group them — the proposal, the approval, the apply
 
@@ -54,15 +55,19 @@ bounded-question protocol. Nothing is carried past the review.
 | `storyboarded`, dispatch-sized | A stub per item in its draft stub, with the entry's alignment record and frames cited as its source |
 | `storyboarded`, epic-scale | One item whose structural fields carry `Path: epic`, with the entry cited as the source its charter is built from. `/next-dispatch` routes it to `/epic` when it reaches the head. |
 
-Create each item through `create-item`, with `notes` reading
-`origin: held plan <entry> (HB-<n>)`. Add the entry's downstream flags to the
+Write each item's roadmap stub now. Create its register row through `create-item` once the plan is
+accepted at C.7, with `notes` reading `origin: held plan <entry> (HB-<n>)`, then write its sequence
+and any workstream or deliverable. Add the entry's downstream flags to the
 non-blocking follow-up queue, and read the entry's placement into C.4: the exact slot
 `/write-plan` recorded for a `planned` entry (its *Roadmap placement*), or the storyboard's
 recommendation for a `storyboarded` one. Apply the slot unless the review's own
 sequencing shows it is wrong, and say why when it does.
-Then record the absorption. The note names what the entry became, for example
-`as ADD-052 (queued, full-spec)`, `as ADD-053, ADD-054 (queued, stubs)`, or
-`as ADD-055 (Path: epic)`. A note is one line, and it cannot contain `|`:
+The plan names each entry by title, as absorbed or withdrawn, and a withdrawn one with its
+reason. Record each once the plan is accepted at C.7 and its rows exist: no later state undoes
+either. The note
+names what the entry became, for example `as ADD-052 (queued, full-spec)`,
+`as ADD-053, ADD-054 (queued, stubs)`, or `as ADD-055 (Path: epic)`. A note is one line, and
+it cannot contain `|`:
 
     "$HOME/.virtuoso/bin/virtuoso" virtuoso_registry --root . --actor roadmap-review holding --record <entry> --state absorbed --note "as <ITEM-ID> (queued, full-spec)" --apply
 
@@ -76,5 +81,23 @@ gets `- **Path:** epic — <why it cannot be one dispatch>` in its entry, so
 their own path: `/epic` combines them when the user wants them run as one
 (`references/execution-paths.md`). Name each item this review marks, with the reason,
 in the plan.
+
+## C.3 Open findings and board comments
+
+B.3 listed them; the plan decides. Each open finding is carried into the plan: fixed by a
+planned item, accepted with a reason, or turned into a lesson. It is recorded by appending a
+disposition under its id, once the plan is accepted at C.7.
+
+Address, adopt or answer each open board comment. A comment on live work is input to that item's plan
+or specification; a comment on finished work (the Completed tab) is a follow-up
+candidate, proposed as a new item, never a change to the closed one. Mark each answered
+comment resolved, which greys it out on the page, once the plan is accepted at C.7. A comment
+is resolved only once:
+
+    "$HOME/.virtuoso/bin/virtuoso" board_comments --root . --actor roadmap-review --resolve <ID> --answer "<what the review did>" --apply
+
+The board never edits the register or the roadmap; its comments reach them only through
+this review. Resolving changes the comments file, so preflight reads `board: stale`
+until D.7 regenerates the page later in this review.
 
 Return to SKILL.md C.4.

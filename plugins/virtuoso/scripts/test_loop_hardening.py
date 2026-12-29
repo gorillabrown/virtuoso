@@ -859,6 +859,16 @@ def test_the_validator_catches_a_projects_residue_in_a_shipped_file():
     assert len(hits) == 6, hits
 
 
+def test_the_validator_reads_private_names_from_a_file_and_needs_none(tmp_path):
+    validate = load_script("validate")
+    names = tmp_path / "names.txt"
+    names.write_text("# a note\n\n\\bAcmeSecret\\b\n", encoding="utf-8")
+    assert validate.private_patterns(str(tmp_path / "absent.txt")) == []
+    hits = []
+    validate.scan("a.md", "for AcmeSecret\nfor others", validate.private_patterns(str(names)), "p", hits)
+    assert hits == ["a.md:1 private name (p)"]
+
+
 def test_no_shipped_agent_carries_another_projects_residue():
     pattern = re.compile(r"2 operational|Session 116|\bAR-[1-7]\b|\bDC-4\b|origin/main"
                          r"|feedback\.log|\bLL-NNN\b|LL Promotion")

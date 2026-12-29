@@ -19,7 +19,7 @@ issue contract), and `references/registry-contract.md` may not be overlaid at al
 `overlays` role, an absent overlays directory, and no matching overlay file all mean the
 same thing — proceed on the shipped file alone.
 
-# Test Runner Agent (Simulation Engine)
+# Test Runner Agent
 
 **Task tier:** mechanical
 **Type:** Lightweight test execution
@@ -202,7 +202,7 @@ Result: 142/142 passed [21 sec]
 === TEST RESULTS ===
 Command: [pytest command]
 Status: FAIL
-Result: 1,591 passed, 3 failed, 107 skipped [11 min 24 sec]
+Result: 1,200 passed, 2 failed, 10 skipped [5 min 0 sec]
 
 FAILURES:
 
@@ -212,8 +212,8 @@ REG-1: test_recovery_ceiling_within_bounds
   Error: AssertionError: Expected ceiling >= 0.0, got -3.4
   Aristotle action: Root-cause analysis needed
 
-CONST-1: test_constants_decouple_a_field_count
-  File: test_decouple_a_wave_b_pin.py:88
+CONST-1: test_shipping_rate_field_count
+  File: test_shipping_rates.py:88
   Category: CONSTANT_MISMATCH
   Error: Expected 6 per-channel fields, got 4
   Aristotle action: Verify constant change is intentional

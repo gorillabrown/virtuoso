@@ -37,8 +37,8 @@ plainly.]
 - **What history says:** [Paraphrase the relevant pattern or precedent in plain
   terms. Do not cite by lesson or rule ID. If no relevant pattern exists, say so.]
 - **What's downstream:** [Name the next 2-3 affected pieces of work in functional
-  terms ("the calibration baseline for the next four dispatches," not "SK-18, SK-19,
-  SK-02").]
+  terms ("the calibration baseline for the next four dispatches," not "ITEM-18, ITEM-19,
+  ITEM-02").]
 - **What would change my mind:** [Specific evidence or conditions that would flip
   the recommendation to a different option.]
 ```

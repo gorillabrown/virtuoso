@@ -161,7 +161,7 @@ def test_a_cold_return_is_not_held_when_it_should_not_be(project, tmp_path, isol
         prompt = "<task-notification>\n<task-id>x</task-id>"
     elif case == "cross-session":
         prompt = ('<cross-session-message from="uds:x" from-session="local_1" '
-                  'from-name="Brain" from-mode="bypass">\ncheck-in\n</cross-session-message>')
+                  'from-name="Planner" from-mode="bypass">\ncheck-in\n</cross-session-message>')
     elif case == "side-sessions":
         prompt = "<side-sessions-event>None of the sessions is working now.</side-sessions-event>"
     else:                                       # its own close, so only headless can stop it

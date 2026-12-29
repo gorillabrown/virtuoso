@@ -42,10 +42,19 @@ Subcommands:
           --check PATH      check one held plan's structure and trail
           --next-id         the next provisional item identifier (HB-<n>)
           --record ENTRY --state S   append a trail row (--apply writes)
+  questions                 the catfish's question log: its open questions
+          --append FILE     check a JSON list of events; --apply writes all, or none
+          --due [--date D]  checks due, held questions, and unanswered ones with their age
+          --note            the note left before the last sleep, and nothing else
+          --coverage ROUND  the domains that round neither asked about nor read for
+          --totals          questions by answer, and changes by their latest result
+          --check           every line that breaks a rule
+          --log PATH        a log outside a project that registers no questionLog
   timing --dispatch ID      a dispatch's time log (Timing.<ID>.jsonl in closeOuts):
           --open|--add --rows-file PATH   the first listing, or rows added mid-run
           --start|--wait|--resume|--end N  row N, stamped by the clock (a write)
           --status          each row's state and measured working minutes
+  timing --backfill   the cost of closed time logs that predate dispatch bindings (a write)
   progress [--run R] [--session S]   what the band shows (read-only)
           --run R --plan FILE | --from-spec PATH [--item ID] | --from-charter PATH
                   [--title T] [--colors A,B]   open or resume a run (virtuoso only)
@@ -441,12 +450,136 @@ def cmd_results(args) -> int:
     return _emit(payload, args.as_json, lambda: results_mod.render(found, unit, why=args.why))
 
 
-#: The manifest entry a project adds to register the change ledger, from the role's
-#: defaults so the message cannot fall behind them.
-_CHANGES_ENTRY = '"changeLedger": ' + json.dumps(dict(
-    [("path", "<file>.jsonl")]
-    + [(key, schema.DEFAULT_ROLES["changeLedger"][key])
-       for key in ("provider", "authority", "mutability", "owner", "allowedWriters")]))
+def _role_entry(role: str, path: str = "<file>.jsonl") -> str:
+    """The manifest entry a project adds to register ``role``, from the role's defaults, so
+    the message cannot fall behind them."""
+    return '"%s": ' % role + json.dumps(dict([("path", path)] + [
+        (key, schema.DEFAULT_ROLES[role][key])
+        for key in ("provider", "authority", "mutability", "owner", "allowedWriters")]))
+
+
+_QUESTIONS_ENTRY = _role_entry("questionLog")
+
+
+def _question_log(args) -> tuple[str, str, registry_mod.Registry]:
+    """The project, its question log and its registry. An unregistered project's log is a
+    file outside it, named with ``--log``."""
+    from tools.governance import questions as questions_mod
+    if not os.path.isdir(args.root):
+        raise GovernanceError("there is no folder %s to watch" % args.root)
+    root = questions_mod.project_root(args.root)
+    reg = _load(root)
+    registered = questions_mod.ROLE in reg.roles
+    if args.log is not None:
+        if not args.log.strip():
+            raise GovernanceError("--log names no file")
+        path = questions_mod.plain(args.log)
+        if registered:
+            raise GovernanceError("this project keeps its question log at %s (the questionLog "
+                                  "role): leave out --log" % reg.resolve(questions_mod.ROLE))
+        home = root if questions_mod.inside(path, root) else questions_mod.project_of(path)
+        if home:
+            raise GovernanceError(
+                "%s is inside the project %s, which didn't ask for a log here: name a file "
+                "outside every project, or register the `questionLog` role in %s: %s"
+                % (path, home, schema.MANIFEST_RELPATH, _QUESTIONS_ENTRY))
+        return root, path, reg
+    if not registered:
+        raise GovernanceError(
+            "no `questionLog` role is registered. Name a log outside this project with --log "
+            "PATH, or register the role in %s: %s" % (schema.MANIFEST_RELPATH, _QUESTIONS_ENTRY))
+    return root, reg.resolve(questions_mod.ROLE), reg
+
+
+def cmd_questions(args) -> int:
+    """The catfish's question log. Only the catfish writes it, only with ``--append
+    --apply``, and every event is checked before any is written."""
+    for name in ("append", "coverage", "date"):
+        if getattr(args, name) is not None and not getattr(args, name).strip():
+            raise GovernanceError("--%s was given nothing" % name)
+    try:
+        return _questions(args)
+    except OSError as exc:                             # never exit 1: nothing was judged
+        raise GovernanceError("the question log can't be used right now: %s" % exc)
+
+
+def _questions(args) -> int:
+    from tools.governance import questions as questions_mod
+    root, path, reg = _question_log(args)
+    skipped: list[str] = []
+    if args.append is not None:
+        actor = args.actor or ""
+        allowed = actor == questions_mod.WRITER if args.log is not None else \
+            reg.writable(questions_mod.ROLE, actor)
+        if not allowed:
+            raise GovernanceError("%s may not write the question log: its writer is %s"
+                                  % (actor or "(no --actor)", questions_mod.WRITER))
+        with open(args.append, encoding="utf-8-sig") as handle:
+            try:
+                events = json.load(handle)
+            except ValueError as exc:
+                raise GovernanceError("%s is not JSON: %s" % (args.append, exc))
+        if not isinstance(events, list) or not events:
+            raise GovernanceError("%s must hold a JSON list with at least one event"
+                                  % args.append)
+        questions_mod.state(questions_mod.load(path, skipped), skipped)
+        for note in skipped:
+            print("skipped: %s" % note, file=sys.stderr)
+        entries, problems = questions_mod.append_all(path, events, root, apply=args.apply,
+                                                      written_from=args.append)
+        payload = {"log": path, "written": bool(args.apply and entries), "events": entries,
+                   "problems": problems}
+        if problems:
+            _emit(payload, args.as_json, lambda: "refused, nothing written:\n"
+                  + questions_mod.render_problems(problems))
+            return EXIT_CHECK_FAILED
+        return _emit(payload, args.as_json, lambda: "%s %s:\n%s" % (
+            "wrote to" if args.apply else "preview, run again with --apply to write to", path,
+            "\n".join("  %-9s %s" % (e["event"], e.get("id", "")) for e in entries)))
+    if args.check:
+        if not os.path.isfile(path):
+            raise GovernanceError("there is no question log at %s to check" % path)
+        problems = questions_mod.verify(path, root, skipped)
+        _emit({"log": path, "problems": problems, "skipped": skipped}, args.as_json,
+              lambda: "\n".join(skipped + [questions_mod.render_problems(problems)]
+                                if problems or skipped else ["every line follows the rules"]))
+        wrong = skipped or any(p["severity"] == "error" for p in problems)
+        return EXIT_CHECK_FAILED if wrong else EXIT_OK
+    lines = questions_mod.load(path, skipped)
+    # The note is opened before the log, so nothing about a question may show beside it.
+    questions = {} if args.note else questions_mod.state(lines, skipped)
+    for note in skipped:
+        print("skipped: %s" % note, file=sys.stderr)
+    if not os.path.isfile(path):
+        print("note: there is no question log at %s yet" % path, file=sys.stderr)
+    if args.note:
+        note = questions_mod.latest_note(lines)
+        return _emit(note, args.as_json, lambda: questions_mod.render_note(note))
+    if args.coverage is not None:
+        missing = questions_mod.coverage(lines, args.coverage)
+        _emit({"round": args.coverage, "missing": missing}, args.as_json, lambda: "\n".join(
+            "%2d %s: no question and nothing read" % (n, questions_mod.DOMAINS[n - 1])
+            for n in missing) or "every domain was asked about, read for or left out on purpose")
+        return EXIT_CHECK_FAILED if missing else EXIT_OK
+    now = questions_mod.timing.now()
+    day = now.astimezone().date()
+    if args.date is not None:
+        day = questions_mod.iso_date(args.date)
+        if day is None:
+            raise GovernanceError("--date is a date like 2026-12-31, not %s" % args.date)
+    if args.due:
+        found = questions_mod.due(questions, now, day)
+        return _emit(found, args.as_json, lambda: questions_mod.render_due(found))
+    if args.totals:
+        counts = questions_mod.totals(questions, day)
+        return _emit(counts, args.as_json, lambda: questions_mod.render_totals(counts))
+    waiting = [q for q in questions.values()
+               if q["state"] in (questions_mod.HELD, questions_mod.OPEN)]
+    return _emit({"log": path, "questions": waiting}, args.as_json,
+                 lambda: questions_mod.render_open(questions))
+
+
+_CHANGES_ENTRY = _role_entry("changeLedger")
 
 
 def cmd_guards(args) -> int:
@@ -507,10 +640,7 @@ def cmd_guards(args) -> int:
                  lambda: "copied %d receipt(s) into %s" % (len(new), path))
 
 
-_GUARD_LOG_ENTRY = '"guardLog": ' + json.dumps(dict(
-    [("path", "<file>.jsonl")]
-    + [(key, schema.DEFAULT_ROLES["guardLog"][key])
-       for key in ("provider", "authority", "mutability", "owner", "allowedWriters")]))
+_GUARD_LOG_ENTRY = _role_entry("guardLog")
 
 
 def cmd_progress(args) -> int:
@@ -1254,12 +1384,7 @@ def cmd_lessons(args) -> int:
     return EXIT_OK
 
 
-#: The manifest entry a project adds to register the holding bay, built from the
-#: role's defaults so the message cannot fall behind them.
-_HOLDING_ENTRY = '"holdingBay": ' + json.dumps(dict(
-    [("path", "<directory>")]
-    + [(key, schema.DEFAULT_ROLES["holdingBay"][key])
-       for key in ("provider", "authority", "mutability", "owner", "allowedWriters")]))
+_HOLDING_ENTRY = _role_entry("holdingBay", "<directory>")
 
 
 def _holding_directory(reg) -> str:
@@ -1663,29 +1788,40 @@ def cost_mod_price(tokens: int, call, minutes: int):
     return cost_mod.price(usage, call.model, (call.time or "")[:10]).usd
 
 
-def _after_write(reg, directory: str, actor: str, as_json: bool, current: str = "") -> None:
-    """What the next ceremony that writes does inside its own write and on its own
-    authorization: note a new plugin version in the change ledger, then backfill the
-    cost of closed time logs that predate dispatch bindings. Neither fails the write."""
+def _after_write(reg, actor: str) -> None:
+    """What a timing write does inside its own write and on its own authorization: note
+    a new plugin version in the change ledger. It never fails the write, and it never
+    touches another dispatch's log."""
     try:
         from tools.governance import changes as changes_mod
         changes_mod.record_plugin_version(reg, actor)
     except Exception as exc:
         print("note: the plugin version was not recorded: %s" % exc, file=sys.stderr)
-    _backfill(directory, as_json, reg.root, current)
 
 
-def _backfill(directory: str, as_json: bool, project: str = "", current: str = "") -> None:
-    """Record the cost of closed time logs that predate dispatch bindings — never the
-    dispatch this write belongs to. It never fails the write it rides on."""
+def _backfill(directory: str, as_json: bool, project: str = "", current: str = "", *,
+              explicit: bool = False) -> list:
+    """Record the cost of closed time logs that predate dispatch bindings. Its one
+    caller is ``timing --backfill`` (``explicit``): no other write runs it. Returns what
+    ``backfill.run`` did, and never raises."""
     try:
         from tools.governance import backfill
         done = backfill.run(directory, project=project, current=current)
-    except Exception as exc:                          # the ceremony's own write stands
+    except Exception as exc:
         print("note: the cost backfill did not run: %s" % exc, file=sys.stderr)
-        return
-    if not done or as_json:
-        return
+        return []
+    if as_json:
+        return done
+    if explicit:
+        for entry in done:
+            if entry.get("computable") is not None:   # a log it wrote
+                print("recorded: %s" % os.path.relpath(
+                    os.path.join(directory, timing_mod.log_name(entry["dispatch"])),
+                    project or os.getcwd()).replace(os.sep, "/"))
+        if not done:
+            print("note: no closed time log waits for a cost backfill", file=sys.stderr)
+    if not done:
+        return done
     priced = [d for d in done if d.get("computable")]
     marked = [d for d in done if d.get("computable") is False]
     errors = [d for d in done if d.get("error")]
@@ -1699,6 +1835,7 @@ def _backfill(directory: str, as_json: bool, project: str = "", current: str = "
     if deferred:
         print("note: the cost backfill ran out of time; %d log(s) wait for the next write"
               % len(deferred), file=sys.stderr)
+    return done
 
 
 def _kindless_notes(warnings: list, as_json: bool) -> None:
@@ -1769,6 +1906,8 @@ def cmd_timing(args) -> int:
     actor that may not write it, no open log, an unknown row, a second start).
     ``--rows-from-spec`` reads a specification's task list (rubric U10): exit 0 prints
     the priced rows and their total line, exit 1 names what is missing.
+    ``--backfill`` records the cost of other dispatches' closed, settled logs; it takes
+    no ``--dispatch``, needs the same ``--actor``, and no other timing write runs it.
     """
     if args.sprint_alias:
         print("timing --sprint is deprecated: use --dispatch; the old flag goes in the next "
@@ -1777,7 +1916,7 @@ def cmd_timing(args) -> int:
     reg = _load(args.root)
     chosen = {name: getattr(args, "do_" + name, None)
               for name in _TIMING_WRITES + ("status", "kinds", "summary", "rows_from_spec",
-                                            "check")}
+                                            "check", "backfill")}
     action = next(name for name, value in chosen.items()
                   if value is not None and value is not False)
     if args.from_spec and action != "open":
@@ -1817,6 +1956,22 @@ def cmd_timing(args) -> int:
                      lambda: "\n".join(["%d kind(s) in use in %s" % (len(used), source)]
                                        + ["  %-24s %d measured run(s)" % pair
                                           for pair in used.items()]))
+    if action == "backfill":
+        # The one path to backfill.run: other dispatches' closed logs, on its own actor.
+        if args.dispatch:
+            raise GovernanceError("timing --backfill takes no --dispatch: it records other "
+                                  "dispatches' closed logs")
+        actor = args.actor or ""
+        if not actor:
+            raise GovernanceError("timing --backfill needs --actor: the ceremony recording it")
+        if not reg.writable("closeOuts", actor):
+            raise GovernanceError("%s may not write the closeOuts role, where the time log "
+                                  "lives (allowedWriters in %s)"
+                                  % (actor, schema.MANIFEST_RELPATH))
+        done = _backfill(directory, args.as_json, reg.root, "", explicit=True)
+        if args.as_json:
+            print(json.dumps({"logs": done}, indent=2))
+        return EXIT_OK
     if not args.dispatch:
         raise GovernanceError("timing --%s needs --dispatch: the dispatch the log belongs to"
                               % action)
@@ -1896,7 +2051,7 @@ def cmd_timing(args) -> int:
         return _emit(result, args.as_json,
                      lambda: timing_mod.summary_markdown(result, why=args.why))
     if action in _TIMING_WRITES:
-        _after_write(reg, directory, args.actor, args.as_json, current=args.dispatch)
+        _after_write(reg, args.actor)
     moment = timing_mod.now()
     found = timing_mod.rows(timing_mod.load(path), moment)
     if args.as_json:
@@ -3121,6 +3276,30 @@ def build_parser() -> argparse.ArgumentParser:
                                      "none means every host")
     changes_parser.add_argument("--apply", action="store_true", help="write the line")
     changes_parser.set_defaults(func=cmd_changes)
+    questions_parser = sub.add_parser("questions", parents=[common])
+    questions_mode = questions_parser.add_mutually_exclusive_group()
+    questions_mode.add_argument("--append", default=None, metavar="FILE",
+                                help="a JSON list of events: all are written, or none "
+                                     "(preview; --apply writes)")
+    questions_mode.add_argument("--due", action="store_true",
+                                help="checks whose date has come, held questions, and "
+                                     "unanswered ones with their age")
+    questions_mode.add_argument("--note", action="store_true",
+                                help="the note left before the last sleep, and nothing else")
+    questions_mode.add_argument("--coverage", default=None, metavar="ROUND",
+                                help="the domains that round neither asked about nor read for "
+                                     "(exit 1 when there is one)")
+    questions_mode.add_argument("--totals", action="store_true",
+                                help="questions by answer, and changes by their latest result")
+    questions_mode.add_argument("--check", action="store_true",
+                                help="every line that breaks a rule (exit 1 when there is one)")
+    questions_parser.add_argument("--date", default=None, metavar="YYYY-MM-DD",
+                                  help="with --due or --totals: judge check dates on this day")
+    questions_parser.add_argument("--log", default=None, metavar="PATH",
+                                  help="the log file, outside every project, when the watched "
+                                       "one registers no questionLog role")
+    questions_parser.add_argument("--apply", action="store_true", help="write the events")
+    questions_parser.set_defaults(func=cmd_questions)
     guards_parser = sub.add_parser("guards", parents=[common])
     guards_parser.add_argument("--dispatch", required=True, help="the dispatch")
     guards_mode = guards_parser.add_mutually_exclusive_group()
@@ -3304,6 +3483,10 @@ def build_parser() -> argparse.ArgumentParser:
     timing_action.add_argument("--park", dest="do_park", type=int, metavar="N",
                                help="set aside row N, not yet started, which the run will not "
                                     "do (with --reason); the close-out files it as a finding")
+    timing_action.add_argument("--backfill", dest="do_backfill", action="store_true",
+                               help="record the cost of other dispatches' closed, settled time "
+                                    "logs from the transcripts the host still keeps (a write; "
+                                    "never run by another timing write)")
     timing_action.add_argument("--rows-from-spec", dest="do_rows_from_spec", metavar="SPEC",
                                help="read a specification's task list (rubric U10): its "
                                     "priced rows and total line, or exit 1 naming what is "

@@ -610,7 +610,7 @@ def test_a_second_review_on_a_date_takes_run_two(workspace):
 
 
 def test_an_interrupted_review_is_resumed(workspace):
-    # Grounded in a real interrupted review: a directory holding 2026-10-04-audit.md alone.
+    # An interrupted review leaves a directory that holds its audit file alone.
     _reviews(workspace, "2026-10-04-audit.md")
     assert _review(workspace, "2026-10-04")["resume"] == "2026-10-04"
     later = _review(workspace, "2026-10-08")

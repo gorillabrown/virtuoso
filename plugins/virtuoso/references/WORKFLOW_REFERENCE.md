@@ -23,9 +23,10 @@ This index maps the old section numbers to their new homes.
 - **mid-dispatch-decision** — decision protocol when a dispatch pauses
 - **governance-sweep** — read-only doc-hygiene audit → the implementation agent spec
 - **3rd-party-audit** — external codebase audit lifecycle
-- **ultrathink / effort-levels / adversarial-review** — reasoning, sizing, red-team modifiers
+- **metathink / effort-levels / adversarial-review** — reasoning, sizing, red-team modifiers.
+  `metathink` works in stages when the user calls it on an idea or question
 - **delayed-start** — defer execution to a clock time / delay
-- **catfish** — recurring probing questions on a plan owner's waits and sequencing, followed up until decided and reported; asks, never decides
+- **catfish** — recurring questions to a plan's owner across 27 domains, from waits and sequencing to the goal and the proof, each checked first and followed to a result; asks, never decides
 - **git-handoff** — legacy git handoff packet (manual only)
 - **preserve-session** — before a long session is cleared: refuse while anything runs, file every keeper in its registered home, verify each in a dated session record, then report it safe to clear (manual only)
 - **virtuoso-init** — create/repair this workspace

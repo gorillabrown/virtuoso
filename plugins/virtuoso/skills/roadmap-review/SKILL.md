@@ -121,11 +121,12 @@ execution-environment), never one blended verdict.
    `policy.standingRules.ids`; never invent or hardcode one.
 6. **Forward visibility.** Carry specifications or stubs for at least three items ahead
    of dispatch, or the whole backlog if shorter.
-7. **Checkpoint between phases.** The user confirms each phase.
+7. **Checkpoint between phases.** The user confirms each phase, at A.6, B.5 and C.7. A
+   challenge repeats one, and none is added: [staged-review.md](references/staged-review.md).
 8. **Bounded questions only** (`references/actors-and-interaction.md`): 2–4 concrete
    options, exactly one recommended, an escape hatch on consequential decisions;
    structured when the host supports it, plain text when not. Never open free text when
-   a bounded set exists.
+   a bounded set exists. One exception: A.6's question and B.5 recommend nothing.
 9. **Orchestrate, don't reimplement.** Invoke an existing skill that handles a sub-task well.
 10. **The holding bay empties at every review**, the one ceremony that brings ad hoc work
     onto the roadmap: each open entry is absorbed or withdrawn, except one in flight,
@@ -155,7 +156,8 @@ states the provider, source, and snapshot time of its figures.
 - **0.1 Roadmap role** registered but absent → **report that**; never seek a lookalike
   file or seed a replacement. Offer to point the role at the real document (a previewed
   registry edit) or create the document at the registered path.
-- **0.2 Finish line** missing → ask for one. Do not proceed without it.
+- **0.2 Finish line** missing → note it: choosing one is the review's question at A.6.
+  No plan is written without one.
 - **0.3 Work register** unregistered → ask which kind and register it as a previewed,
   approved registry edit: [references/setup.md](references/setup.md) § Register kinds.
 - **0.4 Legacy structure.** Show a migration plan before applying anything. An
@@ -211,7 +213,9 @@ completion is recorded by `/dispatch-closeout`'s recording crossing, never by yo
 Past `policy.roadmap.lengthCeilingLines`, snapshot to a dated archive and trim distant stubs.
 
 ### A.6 Checkpoint
-Show the diff. Ask: approve / roll back / pause.
+Show the diff. Ask: approve / roll back / pause. In the same message, agree the question this
+review has to settle, and offer a short review when little changed. **Read
+[staged-review.md](references/staged-review.md) § A.6 first.** Phase B waits for the question.
 
 ---
 
@@ -244,19 +248,22 @@ such), each counted once:
 - **Backward** — undoes delivered work: a revert or rollback, a terminal item reopened,
   a release withdrawn.
 
-Added scope, including held entries absorbed in C.3, is listed with the class it would
-take, and is not scored. Say where a call is a judgement; keep the previous review's call
-for the same item. Name each absorbed held entry by title and entry, and each withdrawn
-one with its reason: unreviewed ad hoc entry is how scope drifts unseen.
+Added scope, including each open held entry, is listed by title with the class it would
+take, and is not scored: unreviewed ad hoc entry is how scope drifts unseen. Say where a
+call is a judgement; keep the previous review's call for the same item.
 
 Then carry in the previous cycle's `YYYY-MM-DD-lessons-applied.md`, every open entry in
 the registered `findings` role, and the open board comments (`board_comments`), each as
-[references/assess.md](references/assess.md) § B.3 says.
+[assess.md](references/assess.md) § B.3 says. List them as facts; C.3 decides.
 
 ### B.4 Render the assessment
-`YYYY-MM-DD-assessment.md`, provenance block at the top.
+`YYYY-MM-DD-assessment.md`, provenance block at the top, then the numbered findings
+([staged-review.md](references/staged-review.md) § Findings). They propose no fix.
 
 ### B.5 Checkpoint
+Show the findings and one narrow question for the plan. The user accepts or challenges by
+number, and no plan is shown while a finding is open:
+[staged-review.md](references/staged-review.md) § B.5.
 
 ---
 
@@ -285,29 +292,32 @@ A `hierarchy` naming other levels groups by those; an owner who wants no workstr
 skips the proposal. With `hierarchy: []` and no structure approved, invent no phases.
 
 ### C.3 Decompose into items
-Each becomes a roadmap stub and a register row. Every open `storyboarded` or `planned`
+Each becomes a roadmap stub and, after C.7, a register row. Every open `storyboarded` or `planned`
 held entry is absorbed or withdrawn here (asked in a batch; nothing is carried past the
-review), and every item already on the roadmap gets its `Path` set:
-[references/plan.md](references/plan.md) § C.3.
+review), every open finding and board comment is answered, and every item already on the
+roadmap gets its `Path` set: [plan.md](references/plan.md) § C.3.
 
 ### C.4 Sequence the conveyor belt
 Prerequisites first → risk-first → hardest-first; the register's sequence field mirrors
-it. Write it through the provider only if it supports `write-status` on the sequence
-field; otherwise give a recommendation and say why. An epic row (`/epic`) is sequenced as
-one item; the items nested under it (`member_of`) ride with it and are never sequenced
-apart.
+it, a new item's once its row exists. Write it through the provider only if it supports
+`write-status` on the sequence field; otherwise give a recommendation and say why. An epic
+row (`/epic`) is sequenced as one item; the items nested under it (`member_of`) ride with
+it and are never sequenced apart.
 
 ### C.5 Answer the pace verdict
-A `behind` or `overdue` verdict gets a stated response in the plan, at least one of:
+A `behind` or `overdue` verdict, the tool's or a finding's, gets a stated response in the
+plan that names the findings it relies on, at least one of:
 reduce scope with the owner; resequence toward the dated finish line; release blocked
 work, naming what holds it; take a moved date to the owner (via `policy-set`, never by
 hand). A plan that leaves it unaddressed says so.
 
 ### C.6 Render the plan
-Write `YYYY-MM-DD-plan.md`; update the roadmap's active section (template:
-[references/roadmap-format.md](references/roadmap-format.md)).
+Write `YYYY-MM-DD-plan.md` with its decisions table; update the roadmap's active section
+(template: [references/roadmap-format.md](references/roadmap-format.md)).
 
 ### C.7 Checkpoint
+Show the plan: accept or challenge. A challenge redoes only what relied on it, and four
+writes wait for this yes: [staged-review.md](references/staged-review.md) § C.7.
 
 ---
 

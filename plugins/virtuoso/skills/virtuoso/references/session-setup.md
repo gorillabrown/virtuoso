@@ -11,9 +11,9 @@ the desired title is:
 `[DISPATCH-ID] — [short dispatch name]`
 
 Examples:
-- `NARR-DEEPEN-2 — Chunk Timing Narration`
-- `POSTV2-REVIEW-1 — Review Closeout`
-- `DISPATCH-QUEUE-MIGRATE — Workbook Queue Transition`
+- `SHOP-12 — Checkout Retry`
+- `DOCS-3 — Handbook Refresh`
+- `QUEUE-MIGRATE — Move the Queue`
 
 A kickoff that carries a `Session:` line gives the title already fixed: use that line's
 value up to ` · Remote Control:`, without the `Session:` label, as written.

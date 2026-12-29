@@ -1,5 +1,5 @@
-"""The cost baseline backfilled from transcripts the host still keeps, automatically, inside
-the next write of the closeOuts role."""
+"""The cost baseline backfilled from transcripts the host still keeps, by its own command,
+never by another dispatch's write."""
 from __future__ import annotations
 
 import datetime as dt
@@ -238,7 +238,9 @@ def test_a_test_may_never_read_this_machines_transcripts(tmp_path):
         backfill._guarded_roots({"claude-code": [str(Path.home() / ".claude" / "projects")]})
 
 
-def test_the_next_write_of_the_close_outs_role_backfills_with_nothing_run_by_hand(project, host):
+def _closed_log_and_its_session(project, host) -> Path:
+    """A workspace whose closeOuts holds one closed, settled, unbound log (X-5) and whose
+    host still keeps the session that worked it. Returns the closeOuts directory."""
     made = subprocess.run([sys.executable, PREFLIGHT, "--root", str(project), "--mode", "create",
                            "--authorize"], capture_output=True, text=True, encoding="utf-8")
     assert made.returncode == 0, made.stdout + made.stderr
@@ -249,17 +251,71 @@ def test_the_next_write_of_the_close_outs_role_backfills_with_nothing_run_by_han
     _log(close_outs, "X-5", "2026-10-10T10:00:00Z", "2026-10-10T11:00:00Z")
     _session(host, "s-1", [_call(2, "2026-10-10T10:05:00.000Z", 100, worked("X-5"),
                                  str(project))])
+    return close_outs
+
+
+def _timing(project, *args, cwd=None):
+    return subprocess.run([sys.executable, REGISTRY_CLI, "--root", str(project), *args],
+                          capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ), cwd=cwd)
+
+
+def test_a_timing_write_never_writes_another_dispatchs_log(project, host):
+    close_outs = _closed_log_and_its_session(project, host)
     rows = project / "rows.json"
     rows.write_text(json.dumps([{"id": 1, "title": "a", "estimate": 5}]), encoding="utf-8")
-    done = subprocess.run([sys.executable, REGISTRY_CLI, "--root", str(project), "--actor",
-                           "virtuoso", "timing", "--dispatch", "NEW-1", "--open",
-                           "--rows-file", str(rows)], capture_output=True, text=True,
-                          encoding="utf-8", env=dict(os.environ))
+
+    def others():
+        return {p.name: p.read_bytes() for p in close_outs.iterdir()
+                if p.is_file() and p.name != "Timing.NEW-1.jsonl"}
+
+    before = others()
+    assert "Timing.X-5.jsonl" in before
+    for verb in (["--open", "--rows-file", str(rows)], ["--start", "1"],
+                 ["--end", "1", "--evidence", "x"]):
+        done = _timing(project, "--actor", "virtuoso", "timing", "--dispatch", "NEW-1", *verb)
+        assert done.returncode == 0, done.stderr
+        assert "cost backfilled" not in done.stderr
+    assert (close_outs / "Timing.NEW-1.jsonl").is_file()
+    assert others() == before
+    assert cost_events(close_outs / "Timing.X-5.jsonl") == []
+
+
+def test_the_backfill_command_records_other_logs_on_its_own_authorization(project, host):
+    close_outs = _closed_log_and_its_session(project, host)
+    log = close_outs / "Timing.X-5.jsonl"
+    sub = project / "sub"
+    sub.mkdir()
+    done = _timing(project, "--actor", "virtuoso", "timing", "--backfill", cwd=str(sub))
     assert done.returncode == 0, done.stderr
     assert "cost backfilled for 1 closed time log(s)" in done.stderr
-    assert [e["source"] for e in cost_events(close_outs / "Timing.X-5.jsonl")] == ["backfilled"]
-    status = subprocess.run([sys.executable, REGISTRY_CLI, "--root", str(project), "timing",
-                             "--dispatch", "NEW-1", "--status"], capture_output=True, text=True,
-                            encoding="utf-8", env=dict(os.environ))
+    recorded = [line for line in done.stdout.splitlines() if line.startswith("recorded: ")]
+    assert len(recorded) == 1 and recorded[0].endswith("Timing.X-5.jsonl")
+    assert (project / recorded[0][len("recorded: "):]).samefile(log)
+    assert [e["source"] for e in cost_events(log)] == ["backfilled"]
+    again = _timing(project, "--actor", "virtuoso", "timing", "--backfill", cwd=str(sub))
+    assert again.returncode == 0, again.stderr
+    assert "no closed time log waits for a cost backfill" in again.stderr
+    assert len(cost_events(log)) == 1
+    status = _timing(project, "timing", "--dispatch", "X-5", "--status")
     assert status.returncode == 0                                    # reading never backfills
-    assert len(cost_events(close_outs / "Timing.X-5.jsonl")) == 1
+    assert len(cost_events(log)) == 1
+
+
+@pytest.mark.parametrize("extra, message", [
+    pytest.param([], "needs --actor", id="no-actor"),
+    pytest.param(["--actor", "roadmap-status"], "may not write the closeOuts role",
+                 id="reader-actor"),
+    pytest.param(["--actor", "virtuoso", "--dispatch", "X-5"], "takes no --dispatch",
+                 id="with-dispatch"),
+])
+def test_the_backfill_command_is_refused_without_its_authorization(project, host, extra,
+                                                                   message):
+    close_outs = _closed_log_and_its_session(project, host)
+    log = close_outs / "Timing.X-5.jsonl"
+    before = log.read_bytes()
+    actor = extra[:2] if extra[:1] == ["--actor"] else []
+    done = _timing(project, *actor, "timing", "--backfill", *extra[len(actor):])
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert message in done.stderr
+    assert log.read_bytes() == before

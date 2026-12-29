@@ -1,6 +1,6 @@
 # Codex host fixtures
 
-Captured 2026-10-22 on the owner's Windows machine (windows-aarch64), Codex CLI 0.163.0 (npm
+Captured 2026-10-22 on a Windows machine (windows-aarch64), Codex CLI 0.163.0 (npm
 `@openai/codex`, `originator: codex_exec`), model `gpt-6.1-sol`, ChatGPT sign-in. One specimen
 excerpt comes from a Codex Desktop session (`cli_version: 0.163.0-alpha.10.2`). The files are
 for VIR-051 *Must verify* items 1 and 2. They are test input for `tools/governance/hosts/codex.py`.

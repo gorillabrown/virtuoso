@@ -266,6 +266,9 @@ Every figure says what kind of number it is (`measured`, `inferred`, `estimated`
 with no price card is *not computable*, never approximated. Turn any guard off with
 `policy-set guards.<name>.enabled --value-json false` (or all of them, `guards.enabled`).
 
+Time logs older than dispatch bindings get their cost from `timing --backfill`, which
+`/dispatch-closeout` runs at close-out; a dispatch's own timing writes touch only its own log.
+
 ## Did it work?
 
 Every change that matters is dated in the **change ledger** — a policy set, a lesson's
@@ -273,7 +276,7 @@ status, a new plugin version, or one recorded by hand (`changes --record`, `--un
 `results [CH-NNN]` puts the work after a change against the work before it: cost per
 measured row (or, for a lesson, the share of time on rows the plan missed), a minimum
 sample before any verdict, the range when baselines disagree, trade-offs and confounders
-named. Time logs that predate this release get their cost **backfilled** automatically
+named. Time logs that predate this release get their cost **backfilled** by `timing --backfill`
 from the transcripts your host still keeps, so there is a baseline from the start.
 
 ## Three paths to execution, one destination
@@ -310,13 +313,13 @@ Invoked through the plugin namespace, e.g. `/virtuoso:roadmap-review`.
 | `mid-dispatch-decision` | `/virtuoso:mid-dispatch-decision` | Decide when a dispatch pauses mid-run |
 | `governance-sweep` | `/virtuoso:governance-sweep` | 3-phase doc hygiene: discover → approve → fix |
 | `3rd-party-audit` | `/virtuoso:3rd-party-audit` | External audit lifecycle |
-| `ultrathink` | `/virtuoso:ultrathink` | Deep first-principles reasoning |
+| `metathink` | `/virtuoso:metathink` | Agree the question, challenge the analysis, then get the conclusion; straight through under another skill or agent |
 | `effort-levels` | — | Effort sizing (modifier) |
 | `adversarial-review` | — | Structured red-team review (modifier) |
 | `git-handoff` | — | Hand-off packet for a session that cannot mutate the repository |
 | `preserve-session` | `/virtuoso:preserve-session` | Save a settled session before it is cleared: file every keeper in its registered home, write a verified session record, then say it is safe to clear |
 | `delayed-start` | `/virtuoso:delayed-start` | Defer execution to a clock time or delay |
-| `catfish` | `/virtuoso:catfish` | Put a curious, well-informed challenger on a plan's owner: each interval, probing questions on its waits and sequencing, followed up until decided and reported, while the owner keeps every decision |
+| `catfish` | `/virtuoso:catfish` | Put a curious, well-informed challenger on a plan's owner: it wakes fresh at each interval or costly step, questions the work across 27 domains with the evidence attached, and follows each change to its result, while the owner keeps every decision |
 | `virtuoso-init` | `/virtuoso:virtuoso-init` | Register a project, or initialize a workspace |
 | `project-profile` | `/virtuoso:project-profile` | Establish what makes this project different — declarations and their bodies |
 
@@ -379,6 +382,12 @@ thresholds of their own.
   dependency: when it is absent, those capabilities are withdrawn with a message naming it,
   never an import error mid-ceremony.
 
+## Upgrading from 1.17.7
+
+- The deep-reasoning skill is now `metathink`; its rules moved with it.
+- Some hosts use its earlier name as their own request for deeper reasoning on one turn, so the bare word no longer starts the skill.
+- The earlier command, `/virtuoso:ultrathink`, still works until the next major release.
+
 ## Upgrading from 1.15
 
 Virtuoso 1.16 renames the skill that starts the next roadmap item: `dispatch-kickoff` is now
@@ -389,8 +398,8 @@ Virtuoso 1.16 renames the skill that starts the next roadmap item: `dispatch-kic
 1.16 also adds the cost guards, on by default (turn them off with
 `policy-set guards.enabled --value-json false`), and two roles: `changeLedger`, created for
 new workspaces and offered to existing ones by `changes` / `results` with the entry to add,
-and the opt-in `guardLog`. Closed time logs are backfilled with their cost on the first
-ceremony write after a 24-hour settle.
+and the opt-in `guardLog`. `timing --backfill` records the cost of closed time logs once
+they have settled for 24 hours (as of the next release, it is the only way it runs).
 
 ## Upgrading from 1.14
 

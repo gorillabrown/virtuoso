@@ -140,7 +140,7 @@ _INTERIM_RE = re.compile(r"<status>\s*(?:running|pending)\s*</status>|waiting on
                          r"background work|background work of its own still running", re.I)
 _JOB_ID_RE = re.compile(r"\b(?:id|job(?:[ _-]?id)?)\b[\"']?\s*[:=]?\s*[\"']?([A-Za-z0-9_-]{4,})",
                         re.IGNORECASE)
-#: A cron job's id in its creation result's text ("Scheduled one-shot task 537e7ce6 (...)"),
+#: A cron job's id in its creation result's text ("Scheduled one-shot task a1b2c3d4 (...)"),
 #: read when the record batches several results and its toolUseResult cannot be told apart.
 _CRON_TEXT_ID_RE = re.compile(r"\bscheduled\b[\w -]*?\b(?:task|job)\s+([0-9a-f]{6,})\b",
                               re.IGNORECASE)

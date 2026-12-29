@@ -34,7 +34,7 @@ from tools.governance import registry as registry_mod, textio, timing  # noqa: E
 from tools.governance.errors import GovernanceError  # noqa: E402
 from tools.governance.learning import CALIBRATION_MINIMUM  # noqa: E402
 
-# The gate, fixed before any log was examined (Roadmap § VIR-022, owner ruling 2026-10-12).
+# The gate, fixed before any log was examined (VIR-022).
 MIN_LOGS = 6                      # G1: closed logs with `class` on every row
 MIN_REPEAT = 12                   # G1: measured repeat rows priced from history
 MIN_FRONTIER = 6                  # G3's computability floor, not a gate

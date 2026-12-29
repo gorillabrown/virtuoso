@@ -300,7 +300,7 @@ way cannot be taken at face value.
 
 ### Depth Calibration
 
-Adversarial review inherits ULTRATHINK's depth protocol:
+Adversarial review inherits METATHINK's depth protocol:
 
 - **Suspend brevity.** The review is as long as the analysis requires; premature
   compression kills adversarial value, which lies in surfacing what surface-level review
@@ -347,7 +347,7 @@ uninterpretable: you can't tune a lever you can't isolate.
 
 ## Combining with Other Skills
 
-**Adversarial Review + ULTRATHINK:** full depth on every dimension, for conclusions that
+**Adversarial Review + METATHINK:** full depth on every dimension, for conclusions that
 drive high-stakes decisions (architecture changes, calibration passes, strategy shifts).
 
 **Adversarial Review + Dispatch-Closeout:** review the dispatch's findings before writing

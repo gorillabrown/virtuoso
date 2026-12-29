@@ -552,6 +552,14 @@ def test_the_holding_bay_is_reconciled_at_review_and_closed_out_in_held_plan_mod
     assert "**The recording crossing.**" in closeout
 
 
+def test_dispatch_closeout_runs_the_cost_backfill_and_stages_what_it_wrote():
+    closeout = skill_text("dispatch-closeout")
+    assert "--actor dispatch-closeout timing --backfill" in closeout
+    assert "recorded:" in closeout
+    assert closeout.index("timing --backfill") > closeout.index("### Step 4")
+    assert closeout.index("timing --backfill") < closeout.index("### Step 5")
+
+
 # --- the terminal ledger: who appends a retirement ---------------------------------
 
 
@@ -944,3 +952,410 @@ def test_skill_descriptions_are_single_lines():
         assert line.split(":", 1)[1].strip(), path.parent.name
         value = validate.frontmatter_fields(text)["description"]
         assert value and "<" not in value and ">" not in value, path.parent.name
+
+
+# --- guidance from measured time losses ---
+
+@pytest.mark.parametrize("skill, phrase", [
+    ("catfish", "the shortest loss worth catching"),
+    ("catfish", "off-cycle round"),
+    ("catfish", "two alternating jobs"),
+    ("catfish", "the next run times the scheduling tool itself lists"),
+    ("catfish", "counts as carried without a reason, whatever ruling stands behind it"),
+    ("catfish", "for style, wording and coverage only"),
+    ("catfish", "refusal and retry logs"),
+    ("catfish", "asking for one sweep"),
+    ("catfish", "at the moment you write"),
+    ("catfish", "a slot left unused while ready work waits for it"),
+    ("catfish", "whatever send limit you set yourself"),
+    ("catfish", "The host's own message limit is separate"),
+    ("catfish", "**Deferred finding:**"),
+    ("catfish", "**Serial discovery:**"),
+    ("catfish", "**Same check twice:**"),
+    ("catfish", "**Real limit or a choice:**"),
+    ("catfish", "caught, saw-and-held, or missed"),
+    ("virtuoso", "Push results, never poll"),
+    ("virtuoso", "a watcher on each background job's end line"),
+    ("virtuoso", "Ramp before going wide"),
+    ("virtuoso", "Yield at a reservation"),
+    ("virtuoso", "was refused a slot within its last retry interval"),
+    ("virtuoso", "then archive it"),
+    ("virtuoso", "The user archives"),
+    ("mid-dispatch-decision", "Flaky tests are ruled on once"),
+    ("mid-dispatch-decision", "Never carry a correctness finding on a bare ruling"),
+    ("mid-dispatch-decision", "for style, wording and coverage findings only"),
+])
+def test_the_catfish_patch_states_its_patterns(skill, phrase):
+    """The patterns learned from measured time losses stay written where each reader
+    looks: the challenger's rounds, the run's push-ramp-yield rules, and the decision
+    protocol's carry rule."""
+    assert phrase in " ".join(skill_text(skill).split())
+
+
+def _push_ramp_and_yield() -> str:
+    text = (ROOT / "skills" / "virtuoso" / "references" / "execution.md").read_text(
+        encoding="utf-8")
+    return _between(text, "### Push, ramp and yield", "### Before, during, and after each action")
+
+
+def test_the_catfish_patch_names_no_host_limit_or_record_id():
+    """The guidance stays host-neutral and self-standing: it states no host limit as a
+    number, names no host tool, and cites no lesson, rule or finding identifier."""
+    for skill in ("catfish", "virtuoso", "mid-dispatch-decision"):
+        found = re.findall(r"\bSRL?-\d|\bF-\d{3}\b", skill_text(skill))
+        assert not found, (skill, found)
+    neutral = {"catfish": skill_text("catfish"), "execution section": _push_ramp_and_yield()}
+    for where, text in neutral.items():
+        number = re.findall(
+            r"\b\d+\s*(?:%|(?:percent|seconds?|minutes?|hours?|days?|mins?|h)\b)", text)
+        assert not number, (where, number)
+        tool = re.findall(
+            r"\b(?:CronCreate|CronList|CronDelete|ScheduleWakeup|Monitor|TaskStop)\b", text)
+        assert not tool, (where, tool)
+
+
+# --- metathink: staged and straight through ---
+
+_METATHINK = ROOT / "skills" / "metathink"
+_STAGED_HEADINGS = [
+    "## Rules for every stop",
+    "## Stage 1 — Question and plan",
+    "## Stage 2 — The user's reply",
+    "## Stage 3 — Analysis",
+    "## Stage 4 — Presentation, without a conclusion",
+    "## Stage 5 — Accept or challenge",
+    "## Stage 6a — A challenge",
+    "## Stage 6b — One narrow question",
+    "## Stage 7 — Conclusion and way forward",
+    "## Skipping ahead",
+    "## When something is missing",
+]
+_METATHINK_TRIGGERS = ["METATHINK", "metathink", "think deeply", "think harder", "maximum depth",
+                       "don't simplify", "deep think", "think step by step",
+                       "analyze this thoroughly", "don't be brief"]
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _metathink_file(name: str) -> str:
+    return (_METATHINK / name).read_text(encoding="utf-8")
+
+
+def _section(text: str, heading: str) -> str:
+    """A `##` section: from its heading line to the next `##` heading, or the end."""
+    lines = text.splitlines()
+    start = lines.index(heading)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+               len(lines))
+    return "\n".join(lines[start:end])
+
+
+def _staged(heading: str) -> str:
+    return _section(_metathink_file("references/staged-run.md"), heading)
+
+
+def _template(section: str) -> str:
+    """The first fenced block of a section."""
+    return section.split("```\n", 2)[1]
+
+
+def test_metathink_runs_its_stages_in_order():
+    lines = _metathink_file("references/staged-run.md").splitlines()
+    found = [lines.index(heading) for heading in _STAGED_HEADINGS]
+    assert found == sorted(found), found
+    assert "references/staged-run.md" in _section(_metathink_file("SKILL.md"), "## Two Modes")
+    template = _template(_staged("## Stage 1 — Question and plan")).splitlines()
+    for start in ("Question:", "One level up", "Plan:", "Gaps in your idea:",
+                  "Held for Stage 7:"):
+        assert any(line.startswith(start) for line in template), start
+
+
+def test_metathink_concludes_only_at_stage_7():
+    skill = _flat(_metathink_file("SKILL.md"))
+    assert "No conclusion, recommendation or hint of one before Stage 7" in skill
+    assert "holds steps 8 and 9 for Stage 7" in skill
+    fences = _staged("## Stage 4 — Presentation, without a conclusion").split("```")[1::2]
+    template = "\n".join(fences)
+    assert "Weakest part:" in template          # the presentation is among them
+    leaning = re.findall(
+        r"(?i)\b(recommend\w*|conclusion|way forward|best|better|strongest|leading"
+        r"|favou?r\w*|prefer\w*|should)\b", template)
+    assert not leaning, leaning
+    assert "Recommended way forward" in _staged("## Stage 7 — Conclusion and way forward")
+
+
+@pytest.mark.parametrize("heading, phrase", [
+    ("## Rules for every stop", "changes no project file"),
+    ("## Rules for every stop", "Save the analysis to a file only when the user asks"),
+    ("## Rules for every stop", "before Stage 7 no choice is marked as recommended"),
+    ("## Rules for every stop", "An unclear reply agrees to nothing"),
+    ("## Stage 1 — Question and plan", "One level up"),
+    ("## Stage 1 — Question and plan", "Held for Stage 7"),
+    ("## Stage 1 — Question and plan", "No analysis has started"),
+    ("## Stage 1 — Question and plan", "how the idea could fail"),
+    ("## Stage 1 — Question and plan", "offers a direct answer"),
+    ("## Stage 1 — Question and plan", "what would rule each one out"),
+    ("## Stage 1 — Question and plan", "would change the answer most"),
+    ("## Stage 2 — The user's reply", "shows the changed plan again"),
+    ("## Stage 2 — The user's reply", "ask what it got wrong"),
+    ("## Stage 2 — The user's reply", "the parts on how the idea could fail"),
+    ("## Stage 4 — Presentation, without a conclusion", "keeps the plan's own label"),
+    ("## Stage 4 — Presentation, without a conclusion", "never rated High"),
+    ("## Stage 4 — Presentation, without a conclusion", "why it left the others out"),
+    ("## Stage 4 — Presentation, without a conclusion", "can see its work under a label"),
+    ("## Stage 4 — Presentation, without a conclusion", "says only what its source shows"),
+    ("## Stage 4 — Presentation, without a conclusion", "open each cited source once more"),
+    ("## Stage 4 — Presentation, without a conclusion",
+     "Nothing on that line says or implies that a method was used"),
+    ("## Stage 4 — Presentation, without a conclusion",
+     "the same questions and the same assumptions"),
+    ("## Stage 4 — Presentation, without a conclusion", "what it means for an option"),
+    ("## Stage 4 — Presentation, without a conclusion", "whichever option is right"),
+    ("## Stage 4 — Presentation, without a conclusion", "if the evidence pointed the other way"),
+    ("## Stage 4 — Presentation, without a conclusion", "Weakest part"),
+    ("## Stage 5 — Accept or challenge", "Only a clear yes accepts"),
+    ("## Stage 5 — Accept or challenge", "goes back to Stage 1, however small"),
+    ("## Stage 6a — A challenge", "Re-check before agreeing"),
+    ("## Stage 6a — A challenge", "Concede only what the evidence shows"),
+    ("## Stage 6a — A challenge", "never by rewording"),
+    ("## Stage 6a — A challenge", "The wording changes only where evidence contradicts it"),
+    ("## Stage 6a — A challenge", "Redo every finding, table cell and option that relied on it"),
+    ("## Stage 6a — A challenge", "changed is no longer accepted"),
+    ("## Stage 6a — A challenge",
+     "nothing is conceded, and the finding stands as written, with its confidence"),
+    ("## Stage 6a — A challenge", "with the objection noted"),
+    ("## Stage 6a — A challenge", "no limit on rounds"),
+    ("## Stage 6a — A challenge", "the cheapest thing that would overturn it"),
+    ("## Stage 6a — A challenge", "the weighting is carried into Stage 6b"),
+    ("## Stage 6b — One narrow question", "one narrow open question"),
+    ("## Stage 6b — One narrow question", "favours no answer"),
+    ("## Stage 6b — One narrow question",
+     "the accepted findings do not cover is a changed question and goes back to Stage 1"),
+    ("## Stage 6b — One narrow question", "Wait for the user's reply before Stage 7"),
+    ("## Stage 7 — Conclusion and way forward", "starts no work"),
+    ("## Stage 7 — Conclusion and way forward", "returns to Stage 5"),
+    ("## Skipping ahead", "not yet accepted"),
+    ("## When something is missing", "never fills the gap with a guess"),
+    ("## When something is missing", "never acts as its own judge"),
+    ("## Deactivation", "accepting the analysis at Stage 5 does not end it"),
+])
+def test_metathink_states_its_staged_rules(heading, phrase):
+    """Each rule stands in the section that needs it, so a list of phrases elsewhere in the
+    file does not pass."""
+    text = (_section(_metathink_file("SKILL.md"), heading) if heading == "## Deactivation"
+            else _staged(heading))
+    assert phrase in _flat(text)
+
+
+def test_metathink_chooses_its_mode():
+    import validate
+    skill = _metathink_file("SKILL.md")
+    modes = _flat(_section(skill, "## Two Modes"))
+    assert "The first row that fits decides" in modes
+    calls = [modes.index(call) for call in (
+        "A dispatched agent runs it", "Another skill uses it",
+        "a diagnosis first and a change after it", "added to a task",
+        "puts an idea or question to it")]
+    assert calls == sorted(calls), calls
+    # what each row decides, not only the order of the rows
+    rows = re.findall(r"(?m)^\| (\d) \|.*\| ([^|]+) \|$", _section(skill, "## Two Modes"))
+    assert [(number, mode.split()[0]) for number, mode in rows] == [
+        ("1", "Straight"), ("2", "Straight"), ("3", "Staged"), ("4", "Straight"),
+        ("5", "Staged")], rows
+    for phrase in ("even while another skill is running", "When it could be either, stage it",
+                   "counts as skipping ahead", "after the conversation was summarized",
+                   "never stops for agreement"):
+        assert phrase in modes, phrase
+    combining = _flat(_section(skill, "## Combining with Other Skills"))
+    assert "adds none of its own" in combining and "picks up where it was" in combining
+    description = validate.frontmatter_fields(skill)["description"]
+    for trigger in _METATHINK_TRIGGERS:
+        assert '"%s"' % trigger in description, trigger
+    assert "ultrathink" not in description.lower() and "stage" not in description.lower()
+    assert len(description) <= 1024
+    workflow = (ROOT / "references" / "WORKFLOW_REFERENCE.md").read_text(encoding="utf-8")
+    assert "works in stages" in _flat(workflow)
+
+
+@pytest.mark.parametrize("part", [
+    "## Required Settings", "## First Principles Protocol",
+    "### Phase 1 — Assumption Archaeology", "### Phase 2 — Constraint Classification",
+    "## Behavioral Overrides", "### 1. Suspend Brevity", "### 2. Maximum Reasoning Depth",
+    "### 3. Multi-Dimensional Analysis", "### 4. Tradeoff Mapping",
+    "### 5. Prohibition on Surface-Level Logic", "## Execution Flow",
+    "## Combining with Other Skills", "## Deactivation", "## Anti-Patterns",
+    "| **Technical** |", "| **Architectural** |", "| **Psychological** |",
+    "| **Scalability** |", "| **Economic** |", "| **Temporal** |", "| **Risk** |",
+    "| **Systemic** |", "| **Epistemological** |",
+    "1. **Acknowledge the protocol.**", "2. **Frame the problem.**",
+    "3. **Assumption Archaeology (Phase 1).**", "4. **Constraint Classification (Phase 2).**",
+    "5. **Derive relevant dimensions.**", "6. **Analyze each dimension.**",
+    "7. **Map tradeoffs.**", "8. **Synthesize.**", "9. **Validation Architecture.**",
+    "10. **Identify remaining uncertainty.**",
+    "- **METATHINK + dispatch-closeout:**", "- **METATHINK + effort-levels:**",
+    "- **METATHINK + 3rd-party-audit:**", "- **METATHINK + dispatch authoring:**",
+    "- **METATHINK + adversarial-review:**",
+    '| "Obviously, X" |', '| "It\'s best practice to..." |', '| "Simply do X" |',
+    '| "This should work" |', '| "In most cases..." |',
+    "| Stopping after the first valid answer |", "| Treating constraints as given |",
+    "- **High:**", "- **Medium:**", "- **Low:**",
+    "| Using METATHINK formatting but shallow reasoning |",
+    "| Skipping Assumption Archaeology |", "| Treating artificial constraints as genuine |",
+    "| Analyzing irrelevant dimensions |",
+    "| Reaching the same conclusion you would have without METATHINK |",
+    "| Ending without a clear conclusion |",
+    "| Concluding without a validation architecture |",
+    "| Using METATHINK on trivial tasks |",
+])
+def test_metathink_keeps_every_existing_part(part):
+    """What the skill held before it was renamed and staged is still there."""
+    assert any(line.startswith(part) for line in skill_text("metathink").splitlines())
+
+
+def test_metathink_is_the_name():
+    skill = _metathink_file("SKILL.md")
+    assert _frontmatter(skill)[0] == "metathink"
+    old = (ROOT / "skills" / "ultrathink" / "SKILL.md").read_text(encoding="utf-8")
+    name, description = _frontmatter(old)
+    assert name == "ultrathink"
+    assert "MANUAL INVOCATION ONLY" in description
+    assert "skills/metathink/SKILL.md" in old
+    assert "<!-- virtuoso-shared-contract v2 -->" in old
+    assert "<!-- virtuoso-overlay-clause v2 -->" in old
+    assert len(old.splitlines()) < 60
+    # the command it redirects to is the one trigger word it has to name
+    quoted = re.findall(r'\\?"([^"\\]+)\\?"', description.split(":", 1)[1].strip()[1:-1])
+    assert not quoted, quoted
+    for trigger in _METATHINK_TRIGGERS[2:]:
+        assert trigger not in description, trigger
+    # hosts that reason longer on the old word still find it, once
+    assert skill.lower().count("ultrathink") == 1
+    assert "ultrathink" in _between(skill, "### 2. Maximum Reasoning Depth", "### 3. ")
+    allowed = {_METATHINK / "SKILL.md", ROOT / "skills" / "ultrathink" / "SKILL.md"}
+    named = []
+    for path in sorted(ROOT.rglob("*")):
+        if (not path.is_file() or "__pycache__" in path.parts or path in allowed
+                or (path.parent.name == "scripts" and path.name.startswith("test_"))):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue                    # not a text file
+        if "ultrathink" in text.lower():
+            named.append(path.relative_to(ROOT).as_posix())
+    assert not named, named
+
+
+def test_metathink_credits_its_methods():
+    text = _metathink_file("references/deeper-methods.md")
+    flat = _flat(text)
+    for credit in ("Felix Rieseberg",
+                   "How to be more ambitious: A tutorial for humans with models",
+                   "Kelley", "Littman", "adds to the nine dimensions and replaces none"):
+        assert credit in flat, credit
+    parts = re.split(r"(?m)^### ", text)[1:]
+    methods = {part.splitlines()[0]: re.split(r"(?m)^## ", part)[0] for part in parts}
+    assert sorted(methods) == sorted([
+        "Goal beyond the goal", "Noun to verb", "Rawest material", "Raw over summary",
+        "Real instruments", "Borrowed method", "Written down in advance",
+        "Reproduce the belief", "Provenance", "Outside judge", "Unreasonable target"])
+    for method, body in methods.items():
+        for field in ("What it does", "When to use it", "How to tell it was used"):
+            assert re.search(re.escape(field) + r":\*\* \w+", body), (method, field)
+    assert re.findall(r"(?m)^## .*$", text)[-1] == "## Failure modes"
+    assert not list(ROOT.rglob("ambitious-ai-requests-guide.md"))
+    assert "I want a deeper version of this task" not in skill_text("metathink")
+
+
+# --- the catfish across 27 domains ---
+
+@pytest.mark.parametrize("phrase", [
+    "Stay dormant between rounds",
+    "Look cold first",
+    "a watch may wake you and name the event, nothing more",
+    "covers that event only",
+    "became normal without a decision",
+    "Check it first",
+    "fewer when usage is tight",
+    "the first round and after a major plan change",
+    "three to five",
+    "the held list",
+    "drop, change or keep",
+    "an expected effect, a way to check it and a check date",
+    "the cost of running it and the cost of missing one fault",
+    "whatever the domain",
+    "goes to the user, not the owner",
+    "none when none do",
+    "dormancy wins over waiting",
+    "ask whether to add it",
+    "until a new owner is confirmed",
+    "made things worse",
+    "ask whether to bring the old way back",
+    "never an invented question",
+    "Felix Rieseberg",
+    "before you open anything that tells you what to think",
+    "never earlier findings",
+    "Never suggest skipping a safety check",
+    "Ask, never decide",
+    "never one of your own",
+    "Never more than five in all",
+    "Your opinion never counts as proof",
+    "Two things start a round",
+    "Send it the moment you see it",
+    "Open the note with `questions --note`, never the log file itself",
+    "Open it with `questions --due`",
+    "what keeping it costs, is enough",
+    "Hand over what is still open too, from `questions --due --date 9999-12-31`",
+])
+def test_the_catfish_states_its_rounds(phrase):
+    """What the user agreed the catfish does: wake fresh, check first, send few, weigh both
+    costs of a check, and follow each change to its result."""
+    assert phrase in " ".join(skill_text("catfish").split())
+
+
+def test_the_catfish_skill_itself_forbids_an_invented_question():
+    """The domains file says it too, but a round starts from the skill."""
+    body = (ROOT / "skills" / "catfish" / "SKILL.md").read_text(encoding="utf-8")
+    assert "never an invented question" in " ".join(body.split())
+    wake = (ROOT / "skills" / "catfish" / "references" / "fresh-wake.md").read_text(
+        encoding="utf-8")
+    assert "It never carries earlier findings" in " ".join(wake.split())
+
+
+CATFISH_DOMAINS = [
+    "Sequencing", "Dependencies", "Idle capacity", "Ownership", "Deadline", "Model and effort",
+    "Checks and gates", "Rules and limits", "Risk", "Resources", "Forecasts", "Records",
+    "Outcome", "Need", "Control", "Repeats", "Missing link", "Beliefs", "Raw material",
+    "Expert practice", "Methods and tools", "Ambition", "Unknowns", "Proof", "Real problem",
+    "Other fields", "Adversary",
+]
+
+
+def test_the_domains_file_covers_every_domain():
+    """The file the catfish reads and the log it writes number the same 27 domains, and each
+    domain says what to ask, what to read first and which method to use."""
+    from tools.governance import questions
+    assert CATFISH_DOMAINS == list(questions.DOMAINS) and len(CATFISH_DOMAINS) == 27
+    text = (ROOT / "skills" / "catfish" / "references" / "domains.md").read_text(encoding="utf-8")
+    parts = re.split(r"(?m)^### (.+)$", text)
+    assert parts[1::2] == ["%d. %s" % pair for pair in enumerate(CATFISH_DOMAINS, 1)]
+    for name, entry in zip(parts[1::2], parts[2::2]):
+        lines = re.findall(r"(?m)^- \*\*(Ask|Read first|Method):\*\* \S.{20,}$", entry)
+        assert lines == ["Ask", "Read first", "Method"], (name, lines)
+
+
+def test_the_catfish_looks_cold_before_its_note_and_log():
+    """A round reads the raw records before the note, and the note before the log: read the
+    other way round, the last round's conclusions come first and nothing looks new."""
+    text = (ROOT / "skills" / "catfish" / "SKILL.md").read_text(encoding="utf-8")
+    round_ = _between(text, "## Each round", "## Model and effort")
+    steps = re.findall(r"(?m)^### \d+\. (.+)$", round_)
+    order = [steps.index(name) for name in ("Look cold first", "Open the note and compare",
+                                            "Open the log last")]
+    assert order == sorted(order) and order[0] == 0, steps
+    records = round_.index("Read the raw records")
+    note = min(m.start() for m in re.finditer(r"(?i)open the note|your note", round_))
+    log = min(m.start() for m in re.finditer(r"(?i)open the log|the log\b", round_))
+    assert records < note < log

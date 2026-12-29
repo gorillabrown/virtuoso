@@ -270,6 +270,13 @@ is appended to the registered `findings` role as its own entry, **Disposition:**
 for the roadmap review (entry format:
 [references/ledger-and-register.md](references/ledger-and-register.md)).
 
+**Backfill the cost of older logs.**
+
+    "$HOME/.virtuoso/bin/virtuoso" virtuoso_registry --root . --actor dispatch-closeout timing --backfill
+
+Each `recorded:` line it prints names a time log it wrote; stage those exact paths with
+this step's other changes. No other ceremony runs it, and no other timing write backfills.
+
 Carry out the confirmed file dispositions (delete untracked temporaries, `git rm`
 committed ones, add ignore patterns, stage the files confirmed for commit). Then persist
 as far as `policy.git.policy` allows (`references/git-policy.md`): `read-only` and

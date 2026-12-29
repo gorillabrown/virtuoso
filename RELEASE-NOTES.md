@@ -1,5 +1,77 @@
 # Virtuoso Release Notes
 
+## v1.17.8 (2026-12-29) — Metathink, a Catfish that asks less, and a roadmap review you can challenge
+
+### Ultrathink is now Metathink
+
+- **You agree the question before it answers.** Put a question to `/virtuoso:metathink` and it
+  stops for you four times: at the question and the plan, at the analysis, at one narrow
+  question, and at the conclusion. Challenge any finding by its label, and it checks the
+  evidence again, then redoes only what relied on it.
+- **It recommends nothing until the end.** The analysis sets out every option the same way,
+  with its sources and how sure it is.
+- **"Just give me the answer" skips ahead**, at any point or in the first message, and the
+  conclusion names what you hadn't accepted. Agents, other skills and tasks see no stops, and
+  "diagnose, then fix" stops before the fix.
+- **Why the new name:** Claude Code uses the word "ultrathink" for its own request for deeper
+  reasoning on one turn. `/virtuoso:ultrathink` still works until the next major release; the
+  bare word no longer starts the skill.
+
+### roadmap-review
+
+- **The three checkpoints now each settle something.** You agree the review's question after
+  the audit, accept or challenge numbered findings after the assessment, and only then see a
+  plan.
+- **Every finding says what on file disagrees with it**, and each decision in the plan names
+  the findings it relies on, so a challenge redoes only those.
+- **A short review when little has changed.** The review offers it with its reasons, and you
+  decide. "Just give me the plan" skips ahead, and never approves a change by itself.
+
+### Catfish
+
+- **It asks far less.** The first round is a full one; later rounds send at most five
+  questions. In tests against the version before it, the middle run asked 5 questions instead
+  of 26, with fewer false alarms.
+- **It did not catch more problems in those tests:** 3 of 7, against 4 of 7 before. That gap
+  is small enough to be chance.
+- **It questions the plan across 27 domains**, and checks the evidence before it asks.
+- **It wakes fresh.** Each round looks at the raw records before its own notes.
+- **It follows each change to a result:** verified, no effect, made things worse, or not
+  measurable.
+- **A question log, if you want one.** Register the optional `questionLog` role, and the new
+  `questions` command records each question, its answer and what came of it.
+- It reports a stall as soon as it sees one, and reads refusal and retry logs as evidence.
+
+### Catching lost time
+
+- **The `virtuoso` skill** puts a watcher on each background job instead of polling it, tries
+  one worker before going wide, and gives way to critical work that has a slot reserved.
+- **`mid-dispatch-decision`** rules on a flaky test once per dispatch, and carries a correctness
+  finding only with a test that shows it harmless.
+
+### Cost records
+
+- **Closing one dispatch no longer writes to the logs of others.** Missing cost records are
+  filled in only by `timing --backfill`, which `/dispatch-closeout` runs.
+
+### The change ledger's lock
+
+- On Windows, a write no longer stops with an error while another writer's lock is being
+  removed. A lock held for over a minute, such as by a sleeping laptop, can no longer be taken
+  by a second writer that then uses the same id.
+
+### Releasing
+
+- `release.py` refuses to publish a file that holds a name from the development repository's
+  private list, `--branch` releases a branch other than main, and `--skip-suite` leaves out
+  the full test run and says so.
+- Examples, test data and older release notes no longer carry details of real projects.
+
+### Credits
+
+The methods in Metathink and Catfish follow an essay by Felix Rieseberg. Each skill says which
+methods come from it and which are additions.
+
 ## v1.17.7 (2026-11-24) — catfish covers every open issue and rescans each round
 
 ### catfish
@@ -29,7 +101,7 @@
     output file, for a task whose completion notice never reached the transcript;
   - a scheduled-job listing (`CronList`), taken after a check-in was created, that no
     longer shows it. Job ids are now also read from a creation result's text
-    ("Scheduled one-shot task 537e7ce6"), so check-ins scheduled several at a time can
+    ("Scheduled one-shot task a1b2c3d4"), so check-ins scheduled several at a time can
     be paired. A creation the host refused is no longer counted as a holding.
 
   Anything else still counts as running: a stop that failed for another reason, an
@@ -114,8 +186,7 @@ parts, so they stay, and the listing waits on the Verified application.
 ## v1.17.4 (2026-11-24) — neutral test fixtures
 
 - **Test fixtures carry placeholder identifiers.** The monday snapshot-import fixtures
-  and `test_snapshot_import.py` used a real account subdomain, board, workspace and item
-  IDs. They now use neutral placeholders (`example-workspace.monday.com`, board
+  and `test_snapshot_import.py` use neutral placeholders (`example-workspace.monday.com`, board
   `9876543210`). No behavior changes.
 
 ## v1.17.3 (2026-11-18) — Google Antigravity support, and effort in hours
@@ -1182,9 +1253,9 @@ Tests: 775 passed, 3 skipped (Linux).
 
 ## v1.8.2 (2026-09-23) — no silent zero in the trailing rate
 
-The first real run of 1.8.1 read Gloves of Glory's live board and reported "0 completions,
-BEHIND" against a review that had counted twelve in the same four weeks. The required side
-matched the review to the hundredth; the trailing side read a source that held no completion
+The first real run of 1.8.1 read a project's live board and reported "0 completions,
+BEHIND" although work had been completed in those four weeks. The required side
+was right; the trailing side read a source that held no completion
 at all — a board that keeps only live items, or a ledger in another column layout — and turned
 that into a rate of zero.
 
@@ -1196,13 +1267,13 @@ The text form of `kpis` now also prints the trailing rate's source.
 ### A ledger in the project's own columns
 
 The cause, once traced, was the ledger's layout. The project's terminal ledger is a CSV with its
-own columns (`Sprint Code`, `Implementation Status`, `Date Completed`, …); the reader accepted
+own column names; the reader accepted
 only `recordId`, `itemId`, `completed`, `result`, so every field read blank.
 `policy.terminalLedger.fieldMappings` now names the column for each ledger field, and the
 documented human headers (`Record`, `Item`, `Completed`, …) are recognized without one.
 
 The same trace found a write-side defect: an append to such a CSV wrote the six fields in the
-plugin's own order under the project's fifteen-column header, which would have shifted a
+plugin's own order under the project's wider header, which would have shifted a
 close-out's values into the wrong columns. An append now lays its row out under the file's own
 header, and is refused — naming the missing columns — when the file has no column for the item,
 the date or the result.
@@ -1214,12 +1285,9 @@ One behaviour to know: preflight now prints a fourth machine line, so anything t
 `--json` output by skipping a fixed number of lines must read from the first line beginning
 `{` instead.
 
-On 2026-09-22 a project owner set a date — 1 January 2027 for "the overall game build" — and
-the plugin had nowhere to put it. There was no deadline key. `finish_line:` looked like one
+A project owner set a date, and the plugin had nowhere to put it. There was no deadline key. `finish_line:` looked like one
 and is only a marker discovery uses to recognize a roadmap. The review's pace line read "not
-computable: no dated deadline exists", so the operator derived pace by hand: 60 items and
-235.5 points remaining, 4.16 items and 16.32 points a week required, 2.50 to 3.00
-completions a week delivered, 85.4% of the remaining points blocked. The date was then
+computable: no dated deadline exists", so the operator derived pace by hand. The date was then
 headed for the roadmap, the assessment, the phase brief, memory, the epic charters, and the
 board — six copies to keep in step, and nothing to say which one was right.
 
@@ -1236,8 +1304,8 @@ The **body** is the roadmap heading `finishLine` names — the section that says
 means. It is matched the way every pairing body is, and reported when it is missing:
 `deadline-unanchored` (info) when a deadline names no finish line, and
 `deadline-finish-line-missing` (warning) when it names one the roadmap does not define. That
-turns the question the operator had to guess at — *which* finish line is "the overall game
-build"? — into a field the owner answers once.
+turns the question the operator had to guess at — *which* finish line is the
+date for? — into a field the owner answers once.
 
 Everything else points at the policy rather than copying it. The roadmap defines; reviews and
 briefings cite the computed pace as of their own date; memory, charters and boards do not
@@ -1263,16 +1331,15 @@ undatable completion, an unsized item, a completed item that has left the regist
 only), a scope that matches nothing. None of these ever becomes a zero, and an empty scope is
 never "met".
 
-The 2026-09-22 figures are the acceptance test, reproduced exactly: 101 days, 4.16 items and
-16.32 points a week required, 3.00 a week delivered, **behind**, projected finish 9 February
-2027, 85.4% of points blocked. The 3.00 includes two "completed (qualified)" records, because
+The acceptance test reproduces a pace derived by hand. Its trailing rate of 3.00 items a
+week includes two "completed (qualified)" records, because
 the status vocabulary counts any result beginning "completed" as completed; the breakdown
 (`completed ×10, completed (qualified) ×2`) keeps the strict 2.50 readable.
 
 ### Every session knows its deadlines
 
 Preflight prints `deadlines:` beside `overlays:`, in every mode and through `--quiet`:
-`deadlines: game-build 2027-01-01 (100 days); 1 finding`, or `none declared`, or
+`deadlines: first-release 2027-01-01 (100 days); 1 finding`, or `none declared`, or
 `not registered`. It carries dates and days only. Pace needs the work register, which may
 be external, and session start never reads one.
 
@@ -1858,7 +1925,7 @@ contract, documentation-to-code agreement, and migration fixtures for the older 
   `2. Project Documentation/` with a `1 governance` / `2 operational` subtree) but has no
   `Virtuoso/` marker, `adopt` lays down only a thin `Virtuoso/` control dir whose
   `workspace-layout.json` **points at the existing roadmap** (under any name, e.g.
-  `GoG_Roadmap.md`). Nothing is moved or duplicated, and no parallel `Roadmap.md` is
+  `MyProject_Roadmap.md`). Nothing is moved or duplicated, and no parallel `Roadmap.md` is
   seeded. It prints a parseable `virtuoso-status: ready|adopted|none` line.
 - **Roadmap discovery.** Both `adopt` and `create` now discover an existing roadmap and
   sprint-queue anywhere under the documentation root (preferring the live, non-archived
@@ -1970,7 +2037,7 @@ issue-handoff contract.
   LEGACY/MANUAL-ONLY `git-handoff` skill, which disclaimed sprint-closeout use. (BC-1/BC-2)
 - **Orchestrator naming unified to `Zeus`.** `zeus.md` no longer calls the orchestrator
   "CLI" (which contradicted the skill body and the README). It is rewritten as a lean,
-  project-agnostic protocol — GoG-specific calibration bands, worktree scripts, absolute
+  project-agnostic protocol — project-specific calibration bands, worktree scripts, absolute
   paths, and SRL/memo references removed; two clearly-marked illustrative blocks retained —
   with a Cowork/CLI ↔ Zeus vocabulary bridge. (BC-3/F17)
 

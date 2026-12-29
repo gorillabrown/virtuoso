@@ -267,6 +267,8 @@ def test_the_preflight_suite_runs_under_the_suite_timeout(monkeypatch):
     monkeypatch.setattr(rp, "run", fake_run)
     monkeypatch.setattr(rp, "say", lambda _msg: None)
     monkeypatch.setattr(rp, "current_version", lambda: "0.0.0")
+    monkeypatch.setattr(rp, "public_tree_files", lambda _ref: [])
+    monkeypatch.setattr(rp, "_check_notes", lambda _notes: None)
 
     rp.gate_preflight(None)
 

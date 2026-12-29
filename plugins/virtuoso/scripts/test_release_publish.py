@@ -60,6 +60,9 @@ def repos(tmp_path, monkeypatch):
     _git(seed, "push", "-q", str(public), "main")
     dev = tmp_path / "dev"
     _new_repo(dev, list(PUBLIC_FILES) + list(PRIVATE), "new\n")
+    _write(dev, "docs/virtuoso/private-names.txt", "# names\n\\bAcmeSecret\\b\n")
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "the private names")
     _git(dev, "remote", "add", "origin", str(tmp_path / "dev-origin.git"))
     monkeypatch.setattr(rp, "REPO", str(dev))
     monkeypatch.setenv(rp.PUBLIC_REMOTE_ENV, str(public))
@@ -77,6 +80,96 @@ def test_public_tree_keeps_only_release_paths(repos):
     paths = {path for _mode, _sha, path in rp.public_tree_files("HEAD")}
     assert paths == set(PUBLIC_FILES)
     assert not paths & set(PRIVATE)
+
+
+@pytest.mark.parametrize("path", ["plugins/capture.jsonl", "RELEASE-NOTES.md"])
+def test_a_private_name_in_any_published_file_stops_the_publish(repos, path):
+    dev, public = repos
+    before = _git(public, "rev-parse", "main")
+    _write(dev, path, "fine\nfor AcmeSecret only\n")
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "a name comes back")
+    with pytest.raises(rp.Gate, match=re.escape(path + ":2")):
+        rp.publish_release("9.9.9")
+    assert _git(public, "rev-parse", "main") == before
+
+
+@pytest.mark.parametrize("body", [
+    "for AcmeSecret\n".encode("utf-16"),
+    b'{"text": "one line\\nAcmeSecret"}\n',
+    b'{"text": "he said \\u201cAcmeSecret\\u201d"}\n',
+    b'{"text": "\\u001b[1mAcmeSecret"}\n',
+    b"file:///C:%5CAcmeSecret%5Cx\n",
+], ids=["utf-16", "json-escape", "json-unicode", "colour-code", "percent"])
+def test_a_private_name_cannot_hide_in_its_spelling(repos, body):
+    dev, _public = repos
+    (dev / "plugins" / "capture.jsonl").write_bytes(body)
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "hidden")
+    with pytest.raises(rp.Gate, match="plugins/capture.jsonl"):
+        rp.public_tree_files("HEAD")
+
+
+@pytest.mark.parametrize("mark", ["", "# ", "> ", " * "])
+def test_a_private_name_of_two_words_is_found_across_a_line_break(repos, mark):
+    dev, _public = repos
+    _write(dev, "docs/virtuoso/private-names.txt", "Acme Games\n")
+    _write(dev, "README.md", "%smade for Acme\n%sGames only\n" % (mark, mark))
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "wrapped")
+    with pytest.raises(rp.Gate, match="README.md"):
+        rp.public_tree_files("HEAD")
+
+
+def test_a_private_name_in_a_path_or_only_in_an_older_commit(repos):
+    dev, _public = repos
+    _write(dev, "plugins/AcmeSecret/x.txt", "fine\n")
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "a path")
+    with pytest.raises(rp.Gate, match="AcmeSecret/x.txt:0"):
+        rp.public_tree_files("HEAD")
+    _git(dev, "rm", "-q", "plugins/AcmeSecret/x.txt")
+    _write(dev, "docs/virtuoso/private-names.txt", "SomethingElse\n")
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "gone, and so is its pattern")
+    rp.public_tree_files("HEAD")
+    with pytest.raises(rp.Gate, match="AcmeSecret/x.txt:0"):       # the list is that commit's own
+        rp.public_tree_files("HEAD~1")
+
+
+def test_a_private_name_in_the_notes_stops_the_publish(repos):
+    _dev, public = repos
+    before = _git(public, "rev-parse", "main")
+    with pytest.raises(rp.Gate, match="--notes"):
+        rp.publish_release("9.9.9", "for AcmeSecret")
+    assert _git(public, "rev-parse", "main") == before
+
+
+@pytest.mark.parametrize("body, match", [
+    ("\ufeffAcmeSecret\n".encode("utf-8"), "f.txt"), ("\ufeff# note\n".encode("utf-8"), "missing or empty"),
+    (b"Acme(\n", "cannot be read"), ("AcmeSecret\n".encode("utf-16"), "cannot be read"),
+], ids=["bom", "bom-and-a-note", "bad-pattern", "utf-16"])
+def test_a_malformed_list_of_private_names_never_reads_as_passed(repos, body, match):
+    dev, _public = repos
+    (dev / "docs" / "virtuoso" / "private-names.txt").write_bytes(body)
+    _write(dev, "plugins/f.txt", "for AcmeSecret\n")
+    _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "a malformed list")
+    with pytest.raises(rp.Gate, match=match):
+        rp.public_tree_files("HEAD")
+
+
+@pytest.mark.parametrize("text", [None, "# only a note\n"])
+def test_no_list_of_private_names_stops_the_publish(repos, text):
+    dev, _public = repos
+    if text is None:
+        _git(dev, "rm", "-q", "docs/virtuoso/private-names.txt")
+    else:
+        _write(dev, "docs/virtuoso/private-names.txt", text)
+        _git(dev, "add", "-A")
+    _git(dev, "commit", "-q", "-m", "no names")
+    with pytest.raises(rp.Gate, match="missing or empty"):
+        rp.publish_release("9.9.9")
 
 
 def test_public_tree_refuses_a_missing_public_path(repos):
@@ -154,6 +247,155 @@ def test_publish_refuses_when_head_is_not_main(repos):
     with pytest.raises(rp.Gate, match="HEAD is not main"):
         rp.publish_release("9.9.9")
     assert _git(public, "rev-parse", "main") == before
+
+
+@pytest.fixture
+def release_branch(repos, tmp_path, monkeypatch):
+    """The development repository on a pushed branch ``rel``, with main left behind and
+    only the git part of preflight real."""
+    dev, public = repos
+    origin = tmp_path / "dev-origin.git"
+    _git(tmp_path, "init", "-q", "--bare", str(origin))
+    _git(dev, "push", "-q", "origin", "main")
+    _git(dev, "checkout", "-q", "-b", "rel")
+    _write(dev, "plugins/f.txt", "for the release\n")
+    _git(dev, "commit", "-q", "-am", "only on the branch")
+    _git(dev, "push", "-q", "origin", "rel")
+    real = rp.run
+
+    def run(cmd, cwd=None, check=True, timeout=600):
+        if cmd[0] == "git":
+            return real(cmd, cwd=str(dev), check=check, timeout=timeout)
+        return subprocess.CompletedProcess(cmd, 0, "All checks passed\nin sync\n1 passed\n", "")
+    monkeypatch.setattr(rp, "run", run)
+    monkeypatch.setattr(rp, "current_version", lambda: "9.9.8")
+    return dev, public, origin
+
+
+def test_a_named_branch_passes_preflight_and_is_what_gets_published(release_branch):
+    _dev, public, _origin = release_branch
+    rp.gate_preflight("9.9.9", branch="rel")
+    rp.publish_release("9.9.9", branch="rel")
+    assert _git(public, "show", "main:plugins/f.txt") == "for the release"
+
+
+def test_the_bump_of_a_named_branch_leaves_main_alone(release_branch, monkeypatch):
+    dev, _public, origin = release_branch
+    before = _git(origin, "rev-parse", "main")
+    fake = rp.run
+
+    def run(cmd, **kwargs):
+        if "bump_version.py" in " ".join(cmd):
+            _write(dev, "plugins/f.txt", "9.9.9\n")
+            return subprocess.CompletedProcess(cmd, 0, "All declared files in sync at 9.9.9", "")
+        return fake(cmd, **kwargs)
+    monkeypatch.setattr(rp, "run", run)
+    monkeypatch.setattr(rp, "_expected_release_files", lambda: {"plugins/f.txt"})
+    # Set so, a push that names no destination would go to main.
+    _git(dev, "config", "push.default", "upstream")
+    _git(dev, "branch", "-q", "--set-upstream-to", "origin/main", "rel")
+    rp.do_bump_and_push("9.9.9", "test", "rel")
+    assert _git(origin, "rev-parse", "main") == before == _git(dev, "rev-parse", "main")
+    assert _git(origin, "rev-parse", "rel") == _git(dev, "rev-parse", "HEAD")
+
+
+def test_a_named_branch_with_unpushed_work_is_refused(release_branch):
+    dev, _public, _origin = release_branch
+    _write(dev, "plugins/f.txt", "not pushed\n")
+    _git(dev, "commit", "-q", "-am", "not pushed")
+    with pytest.raises(rp.Gate, match="rel != origin/rel"):
+        rp.gate_preflight("9.9.9", branch="rel")
+
+
+def test_a_tag_with_the_branchs_name_does_not_stand_in_for_it(release_branch):
+    dev, _public, _origin = release_branch
+    _git(dev, "tag", "rel")
+    _write(dev, "plugins/f.txt", "not pushed\n")
+    _git(dev, "commit", "-q", "-am", "not pushed")
+    _git(dev, "update-ref", "refs/heads/origin/rel", "HEAD")    # nor a branch with the remote's name
+    with pytest.raises(rp.Gate, match="rel != origin/rel"):
+        rp.gate_preflight("9.9.9", branch="rel")
+
+
+def test_a_branch_deleted_on_origin_is_refused(release_branch):
+    _dev, _public, origin = release_branch
+    _git(origin, "update-ref", "-d", "refs/heads/rel")
+    with pytest.raises(rp.Gate, match="origin/rel"):
+        rp.gate_preflight("9.9.9", branch="rel")
+
+
+def test_a_private_name_stops_a_release_before_its_bump(release_branch):
+    dev, _public, _origin = release_branch
+    with pytest.raises(rp.Gate, match="--notes"):
+        rp.gate_preflight("9.9.9", branch="rel", notes="for AcmeSecret")
+    _write(dev, "plugins/f.txt", "for AcmeSecret\n")
+    _git(dev, "commit", "-q", "-am", "a name")
+    _git(dev, "push", "-q", "origin", "rel")
+    with pytest.raises(rp.Gate, match="plugins/f.txt:1"):
+        rp.gate_preflight("9.9.9", branch="rel")
+
+
+def test_the_command_line_hands_the_branch_to_every_step(monkeypatch, tmp_path, capsys):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / rp.WRITER_REL).write_text("", encoding="utf-8")
+    seen = {}
+
+    def preflight(target, redeploy=False, branch="main", notes="", skip_suite=False):
+        seen["preflight"] = (branch, notes)
+        assert skip_suite is False                          # never skipped unasked
+
+    def bump(target, notes, branch="main"):
+        seen["bump"] = branch
+
+    def publish(target, notes="", preview=False, branch="main"):
+        seen["publish"] = branch
+        raise rp.Gate("stop here")
+    monkeypatch.setattr(rp, "gate_preflight", preflight)
+    monkeypatch.setattr(rp, "_validated_registry",
+                        lambda: ({}, {"installPath": str(tmp_path), "version": "9.9.8"}))
+    monkeypatch.setattr(rp, "gate_regen_diff", lambda *_a: None)
+    monkeypatch.setattr(rp, "do_bump_and_push", bump)
+    monkeypatch.setattr(rp, "publish_release", publish)
+    monkeypatch.setattr(rp.sys, "argv", ["release.py", "9.9.9", "--branch", "rel", "--notes", "n"])
+    assert rp.main() == 1
+    assert seen == {"preflight": ("rel", "n"), "bump": "rel", "publish": "rel"}
+    out = capsys.readouterr().out
+    assert "rel IS RELEASED" in out and "9.9.9 --redeploy --branch rel" in out
+
+
+def test_a_named_branch_never_pushed_is_refused(release_branch):
+    dev, _public, _origin = release_branch
+    _git(dev, "checkout", "-q", "-b", "local-only")
+    with pytest.raises(rp.Gate, match="origin/local-only"):
+        rp.gate_preflight("9.9.9", branch="local-only")
+
+
+def test_a_dirty_named_branch_is_refused(release_branch):
+    dev, _public, _origin = release_branch
+    _write(dev, "plugins/f.txt", "dirty\n")
+    with pytest.raises(rp.Gate, match="not clean"):
+        rp.gate_preflight("9.9.9", branch="rel")
+
+
+def test_a_named_branch_that_is_not_checked_out_is_refused(release_branch):
+    dev, public, _origin = release_branch
+    before = _git(public, "rev-parse", "main")
+    _git(dev, "checkout", "-q", "main")
+    with pytest.raises(rp.Gate, match="main is checked out"):
+        rp.gate_preflight("9.9.9", branch="rel")
+    with pytest.raises(rp.Gate, match="HEAD is not rel"):
+        rp.publish_release("9.9.9", branch="rel")
+    assert _git(public, "rev-parse", "main") == before
+
+
+def test_without_the_option_main_is_still_the_release(release_branch):
+    dev, public, _origin = release_branch
+    with pytest.raises(rp.Gate, match="HEAD is not main"):
+        rp.publish_release("9.9.9")
+    _git(dev, "checkout", "-q", "main")
+    rp.gate_preflight("9.9.9")
+    rp.publish_release("9.9.9")
+    assert _git(public, "show", "main:plugins/f.txt") == "new"
 
 
 def test_remote_spellings_of_one_repository_compare_equal():

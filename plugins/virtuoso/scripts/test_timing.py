@@ -349,9 +349,9 @@ def test_a_waiting_row_holds_its_remainder_and_the_finish_moves():
 
 def test_the_finish_is_shown_in_the_local_zone_and_utc():
     events = [priced_plan((30, False))]
-    chicago = dt.timezone(dt.timedelta(hours=-5))
+    local = dt.timezone(dt.timedelta(hours=-5))
     assert "est. finish 09:30 local (-05:00) · 14:30 UTC" in timing.header(
-        timing.rows(events, T), T, chicago)
+        timing.rows(events, T), T, local)
 
 
 def test_kinds_are_normalized():

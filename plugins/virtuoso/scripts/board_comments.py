@@ -1,4 +1,4 @@
-"""Read and resolve the roadmap board's row comments (roadmap-review B.3).
+"""Read the roadmap board's row comments (roadmap-review B.3) and resolve them (after its C.7).
 
     board_comments.py --root .                       list the open comments
     board_comments.py --root . --json                the same, as JSON

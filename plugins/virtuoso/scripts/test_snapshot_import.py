@@ -252,8 +252,8 @@ def test_a_malformed_rows_file_is_unanswerable(board):
 
 # --- a connector's raw page, keyed by column id (VIR-003) ------------------------------
 #
-# The fixtures are the connector's own responses for a real board, trimmed only by
-# reading fewer whole items (and, in the column list, by dropping the owner's personal
+# The fixtures are the connector's own responses for a board, trimmed only by
+# reading fewer whole items (and, in the column list, by dropping personal
 # details, which nothing reads). Expected values are literals from that capture.
 
 FIXTURES = Path(PLUGIN_ROOT) / "scripts" / "fixtures"

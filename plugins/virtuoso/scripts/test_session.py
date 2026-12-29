@@ -279,8 +279,8 @@ def test_a_cron_listing_that_no_longer_shows_a_job_ends_it(workspace, isolated_h
         _tool(20, "CronCreate", {"cron": "22 22 13 11 *", "recurring": False, "prompt": "a"}),
         _tool(21, "CronCreate", {"cron": "26 23 13 11 *", "recurring": False, "prompt": "b"}),
         _tool(22, "CronCreate", {"cron": "bad", "prompt": "c"}),
-        _batched((20, "Scheduled one-shot task 537e7ce6 (22 22 13 11 *). Next run: Nov 13."),
-                 (21, "Scheduled one-shot task 9fb807cd (26 23 13 11 *). Next run: Nov 13.")),
+        _batched((20, "Scheduled one-shot task a1b2c3d4 (22 22 13 11 *). Next run: Nov 13."),
+                 (21, "Scheduled one-shot task b2c3d4e5 (26 23 13 11 *). Next run: Nov 13.")),
         {"type": "user", "message": {"content": [
             {"type": "tool_result", "tool_use_id": "t22", "is_error": True,
              "content": "Invalid cron expression"}]}},
@@ -294,8 +294,8 @@ def test_a_cron_listing_that_no_longer_shows_a_job_ends_it(workspace, isolated_h
     # A listing that still shows one job ends only the other.
     claude_transcript(isolated_home, created + [
         _tool(23, "CronList", {}),
-        _returned(23, {"jobs": [{"id": "9fb807cd", "cron": "26 23 13 11 *"}]},
-                  "9fb807cd · 26 23 13 11 * (one-shot) [session-only]: b")])
+        _returned(23, {"jobs": [{"id": "b2c3d4e5", "cron": "26 23 13 11 *"}]},
+                  "b2c3d4e5 · 26 23 13 11 * (one-shot) [session-only]: b")])
     completed = gate(workspace)
     assert [h["id"] for h in json.loads(completed.stdout)["running"]] == ["t21"]
 

@@ -315,7 +315,7 @@ class Candidate:
 def _looks_like_basetemp(path: str) -> bool:
     """At least ``BASETEMP_MIN_MATCHES`` per-test folders, and pytest's own children
     (per-test folders, its ``<name>current`` links, numbered ``mktemp`` folders such as
-    a conftest's ``home0``) are more than half. Owner decision, VIR-054: a literal
+    a conftest's ``home0``) are more than half. By design (VIR-054): a literal
     per-test majority missed every basetemp of this repository's own suite."""
     names = _children(path)
     if not names:

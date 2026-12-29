@@ -1,9 +1,8 @@
 """The cost baseline, recovered after the fact from transcripts the host still keeps.
 
 A time log recorded before dispatch bindings existed carries no token count. While the host
-still keeps the transcripts (about 30 days), the next ceremony that writes the ``closeOuts``
-role backfills each such log, inside its own write and on its own authorization — nothing is
-run by hand:
+still keeps the transcripts (about 30 days), ``timing --backfill`` records each such log on
+its own authorization; no other write runs it:
 
 * **Which logs:** closed, settled (no work stamp in the last :data:`SETTLE_HOURS` hours, so
   a log that closes and is added to again is not measured half-way), with no dispatch

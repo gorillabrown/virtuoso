@@ -95,7 +95,7 @@ axis:
 ```
 ## Task Plan — Effort: Medium | Override: tasks #6, #8 → High
 □ 1. Zeus: Load spec, build plan, assign owners                [cross-cutting] {high} ‹model›  20 min (median of 5 runs)
-□ 2. unassigned: Modify calc_defense_effectiveness() — WEIGHT 3.0→2.0  [bounded] {medium} ‹model›  25 min (estimated)
+□ 2. unassigned: Modify calc_shipping_cost() — WEIGHT 3.0→2.0  [bounded] {medium} ‹model›  25 min (estimated)
 □ 3. unassigned: Update constants.toml default                          [mechanical] {low} ‹model›  6 min (median of 9 runs)
 □ 4. unassigned: Run fast test suite — all shards pass                  [mechanical] {low} ‹model› @fast-suite  14 min (median of 4 runs)
 □ 5. unassigned: Run the full verification sweep                           [mechanical] {low} ‹model›

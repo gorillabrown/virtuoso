@@ -89,6 +89,7 @@ project registers each by adding its entry to the manifest when it first needs i
 | `board` | the roadmap board, one generated page | `roadmap-review`, `dispatch-closeout`, `next-dispatch` | the first roadmap review (`generate_board --create`) |
 | `boardComments` | row comments people leave on the board (JSON) | `roadmap-review` | with the board |
 | `guardLog` | the cost guards' receipts for each dispatch (`jsonl`, append-only), copied in at close-out by `guards --copy`; hooks never write it | `dispatch-closeout` | when the project wants guard figures in its own tree |
+| `questionLog` | the catfish's questions, answers and results (`jsonl`, append-only; see *The question log*) | `catfish` | when the project wants the log in its own tree; without the role it is a file outside the project |
 
 ### The progress band
 
@@ -210,7 +211,7 @@ Writers by hand (`changes --record`, `--undo`): `roadmap-review`, `dispatch-clos
 `project-profile`. An **automatic** line is not a separate permission: it rides on an
 operation authorized on its own role, inside it — `policy-set` writes one line per leaf it
 changes (and puts the manifest back if the line cannot be written), `lessons --record-status`
-one per status (dated with the record), and the next ceremony that writes the `closeOuts`
+one per status (dated with the record), and the next timing write to the `closeOuts`
 role a `plugin-version` line when the running version is new. Preflight and session start
 never write it. Lines are appended under a lock; changes stack (undoing the latest puts back
 the one before). Its authority is `evidence`, like the close-outs.
@@ -228,6 +229,73 @@ verdict's kind is the weaker of its two sides'.
 
 A ceremony that needs an opt-in role the project has not registered stops and shows the
 entry to add; it never falls back to a conventional path.
+
+## The question log
+
+What the catfish asked, what was decided, and what came of it. One JSON line per event,
+stamped by the clock and never rewritten. The catfish is its only writer, and it never
+decides: `decidedBy` names the owner or the user.
+
+| Event | Must carry | Refused when |
+|---|---|---|
+| `ask` | `round`, `domain` (1 to 27), `question`, `evidence`, `to` (`owner` or `user`), `aboutCheck` (`true` when the answer could drop, narrow or replace a check, whatever the domain); optional `waitingFor` (the step it waits for, which makes it *held*), `reopens` | `to` is `user` without 2 or 3 `options` and the owner's `recommendation`; `reopens` names a question still open, or has no `changed` |
+| `read` | `round`, `domain`, `read` (what was read) | any is missing |
+| `skip` | `round`, `domains` (a list), `reason` | a number isn't a domain |
+| `send` | `id` of a held question | it is not held |
+| `answer` | `id`, `answer` (`drop`, `change` or `keep`), `decidedBy` | the question is already decided; `drop` or `change` lacks `effect`, `check` or `checkDate`; `keep` lacks `reason` or `cost`; a `drop` or `change` about a check lacks `costOfRunning` or `costOfMiss`; `decidedBy` is the catfish |
+| `result` | `id`, `result` (`verified`, `no effect`, `made things worse`, `not measurable`), `source` | nothing was dropped or changed; the source doesn't exist, or is the log or the file being appended; `made things worse` lacks `cost` |
+| `overtaken` | `id`, `reason` | the question is already decided |
+| `sleep` | `round`, `goal`, `nextStep`, `expect` (a list, at least one) | any is missing |
+
+An events file is a JSON list. The kind goes in the key `event`, beside the fields:
+
+```json
+[{"event": "ask", "round": 3, "domain": 9, "question": "…", "evidence": "…", "to": "user",
+  "aboutCheck": false, "options": ["ship on Friday", "ship with C"], "recommendation": "none given"},
+ {"event": "answer", "id": "Q-001", "answer": "change", "decidedBy": "the owner",
+  "effect": "…", "check": "…", "checkDate": "2026-12-31"}]
+```
+
+Every field but `round`, `domain`, `domains`, `aboutCheck` and the two lists (`options`, `expect`)
+is text, a cost included, and the lists hold texts. `checkDate` is written as above. A question in
+the domain *Checks and gates* (7) is about a check, `aboutCheck` or not. A `source` is an existing
+file that isn't empty, with an optional `#anchor` or `:line`, or a web address; a relative one
+starts from the project's root. A later
+`result` on the same question is its own line and is the one that counts: a change can look
+verified and go wrong afterwards. A decided question comes back only as a new `ask` that
+`reopens` it and says what `changed`.
+
+```bash
+"$HOME/.virtuoso/bin/virtuoso" virtuoso_registry --root . --actor catfish questions --append <events.json> [--apply]
+"$HOME/.virtuoso/bin/virtuoso" virtuoso_registry --root . questions [--due | --note | --coverage <round> | --totals | --check] [--date YYYY-MM-DD] [--log <path>] [--json]
+```
+
+- **`--append FILE`** checks a JSON list of events and writes all of them, or none, under a
+  lock. Each new question gets the next `Q-NNN`, printed back. Without `--apply` it previews.
+- **`--due`** lists changes whose check date has come with no result, held questions with the
+  step each waits for, and unanswered questions with their age.
+- **`--note`** prints the latest `sleep` note and nothing else, so the catfish can open its note
+  without seeing the log.
+- **`--coverage ROUND`** names each domain with no question, no `read` line and no `skip` in that
+  round.
+- **`--totals`** counts questions by answer, and changes by their latest result, overdue or not
+  yet due. It also counts every change that ever made things worse, whatever came later.
+- **Every option** names on stderr each line it had to leave out: a damaged one, an event whose
+  question can't be read, a second question under the same id. `--note` names damaged lines only.
+- **`--check`** names every line that breaks a rule. A source that has been cleaned up since is
+  a warning and doesn't fail the check. A damaged line is skipped and named, here
+  and by every other option.
+- **No option** lists the open questions.
+
+In a project that has not registered the role, `--log PATH` names a file outside every project
+and needs no registry. `--log` is refused for a path inside any project, another worktree
+included, and whenever the role is registered, so a project that didn't ask for the log never finds one in its tree.
+
+Exit codes: 0 done; 1 a refused event, with nothing written, or a failed `--check` or
+`--coverage`; 3 no role and no `--log`, an actor that may not write, an option given nothing, or a file that
+can't be opened right now. Each refusal carries
+one of `question-field-missing`, `question-value-unknown`, `question-state-illegal`,
+`question-source-missing`, `question-id-unknown` or `question-date-past`.
 
 ## Three distinct work roles (item 24)
 
@@ -781,10 +849,10 @@ A deadline is a declaration with a body, like any other project rule. The **decl
 ```json
 "roadmap": {
   "deadlines": {
-    "game-build": {"date": "2027-01-01", "owner": "Evan", "label": "Overall game build",
+    "first-release": {"date": "2030-06-30", "owner": "Project owner", "label": "First release",
                    "finishLine": "Finish Line C",
-                   "scope": {"field": "group", "values": ["B1", "B2", "B3", "C"]},
-                   "recorded": "2026-09-22"}
+                   "scope": {"field": "group", "values": ["core", "beta"]},
+                   "recorded": "2030-01-15"}
   },
   "pace": {"trailingWeeks": 4, "tolerance": 0.1}
 }
@@ -1061,12 +1129,12 @@ on its day, one before the first card at that card and `estimated`), merged unde
 **`policy.cost.units`** is `both` (default, `$1.30 (162K tokens)`), `tokens` or `dollars`; a
 user default may be set in `~/.virtuoso/config.json`, which the project's value overrides.
 
-**The backfill.** The next ceremony that writes the `closeOuts` role records, in each closed,
+**The backfill.** `timing --backfill --actor <writer>` records, in each closed,
 settled (24 h), unbound time log with no token count, a `cost` event — dispatch-level, tokens
 `measured`, marked `backfilled` — from the transcripts the host still keeps: the sessions of
 this project that worked a row of the dispatch inside its work. A log with none left is marked
 *not computable* once; it is measured again only if its work later moves past the marked
-window.
+window. No other write runs it: a dispatch's timing writes touch only its own log.
 
 **`policy.guards`** switches the cost guards: `enabled` for all, and per guard `coldReturn`
 (`minContextTokens` 50000, `minRewrite` 0.50 dollars, `minRewriteTokens` 50000,
@@ -1120,7 +1188,7 @@ dispatches), `dispatch-closeout`, `roadmap-review`, `3rd-party-audit`, `preserve
 flagged, never appended as lessons). **Reader:**
 `roadmap-review` B.3 reads every finding whose latest disposition is `open`, with the
 previous review's lessons-applied — the set `virtuoso_registry review --date <YYYY-MM-DD>`
-names as `previous`, latest by date, then run — and carries each into the plan.
+names as `previous`, latest by date, then run. C.3 carries each into the plan.
 
 ## Dates
 

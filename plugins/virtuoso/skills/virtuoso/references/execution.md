@@ -96,7 +96,8 @@ sharpened form of worker-output validation for gate-critical numbers.
 **The orchestrator owns long runs.**
 
 - A suite, calibration, or build expected to exceed the sub-agent tool timeout is run
-  **by the parent**, in the parent's own background, with the parent polling it.
+  **by the parent**, in the parent's own background, with a watcher on its end line, so
+  the result reaches the parent when it lands.
 - A backgrounded multi-arm compute launch in a sibling worktree dies silently and can
   leave a stale result file that reads as fresh. Plan **foreground per-arm splits**
   from the start rather than discovering this at the results-reading step.
@@ -125,7 +126,7 @@ owned files/modules, and the success criteria. Avoid copying large source blocks
 the prompt. Example:
 
 ```
-Good: "Modify calc_defense_effectiveness() in engine/scoring.py — change WEIGHT from
+Good: "Modify calc_shipping_cost() in shop/pricing.py — change WEIGHT from
 3.0 to 2.0. Run tests after to confirm no regression."
 
 Bad: [200 lines of inlined source code, data structure definitions, and API docs
@@ -167,12 +168,29 @@ agent swarms and the write scopes do not conflict. Never bundle multiple tasks i
 a single mega-task like "implement tasks 1-6." Each worker gets one bounded task and
 returns to the parent plan.
 
+### Push, ramp and yield
+
+- **Push results, never poll.** Put a watcher on each background job's end line, using
+  the host's own watch tool where it has one, so a finished result is read when it lands,
+  not when someone next looks. Re-arm a watch the host lets lapse, and match every way the
+  job can end, not only success: a silent watcher reads as still running. On a host with
+  no watch tool, say so, and read each job's output at every step boundary.
+- **Ramp before going wide.** Run one worker or one test group first, read its result and
+  its measured peak, then widen.
+- **Yield at a reservation.** When a slot frees and critical-path work holds a reservation
+  for it, or was refused a slot within its last retry interval, lower-priority work waits
+  for the next slot.
+- **Idle sessions, when heavy work is queued.** Read the other sessions' state live,
+  through the host's session listing, and for each idle one suggest that the user run
+  `/preserve-session` in it and then archive it. The user archives; never archive, stop
+  or clear a session yourself.
+
 ### Before, during, and after each action
 
 Print what you're about to do. Use a consistent prefix so the human can scan the log:
 
 ```
-> Launching worker: hercules — task #2, modify calc_defense_effectiveness()
+> Launching worker: hercules — task #2, modify calc_shipping_cost()
 > Executing locally: Zeus — task #6, interpret calibration results
 > Launching worker: hippocrates — task #4, run fast test suite
 > Integrating worker result: aristotle — task #8, profiler analysis
@@ -250,7 +268,7 @@ time moves later with the clock.
 ```
 ## Task Plan — [3/10 ✓ · 1 ■ · 0 ✗ · 6 □ · 0 ◇] Remaining 112 min (sequential rows 4, 5, 6, 8, 9, 10; row 7 parallel, excluded) → est. finish 16:40 local (-05:00) · 21:40 UTC. Now: row 4 running.
 ✓ 1. Zeus: Load spec, build plan, assign owners                [cross-cutting] {high} ‹model›
-✓ 2. hercules: Modify calc_defense_effectiveness() — WEIGHT 3.0→2.0  [bounded] {medium} ‹model›
+✓ 2. hercules: Modify calc_shipping_cost() — WEIGHT 3.0→2.0  [bounded] {medium} ‹model›
 ✓ 3. hermes: Update constants.toml default                              [mechanical] {low} ‹model›
 ■ 4. hippocrates: Run fast test suite — all shards pass                 [mechanical] {low} ‹model›
 □ 5. hippocrates: Run the full verification sweep                          [mechanical] {low} ‹model›

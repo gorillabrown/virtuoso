@@ -89,8 +89,6 @@ MODEL_FRONTMATTER_RE = re.compile(r"^model:\s*\S+\s*$")
 
 #: Names, thresholds, and directory layouts belonging to one specific project.
 PROJECT_SPECIFIC_PATTERNS = [
-    (r"\bGoG\b", "project name"),
-    (r"\bSimEngine\b", "project directory"),
     (r"\bICM\b(?!\s)", "project subsystem name"),
     (r"\bicm_[a-z]+\.py\b", "project script name"),
     (r"\bAGENT_FINDINGS\.md\b", "project document name"),
@@ -99,6 +97,19 @@ PROJECT_SPECIFIC_PATTERNS = [
     (r"\bSRL-\d{3}\b", "project-specific rule identifier"),
     (r"\bCL-WF-\d+\b", "project-specific rule identifier"),
 ]
+
+#: The owner's and their other projects' names, one pattern a line. The file is in the
+#: development repository only: publishing the list would publish the names.
+PRIVATE_NAMES = os.path.join(os.path.dirname(os.path.dirname(ROOT)), "docs", "virtuoso", "private-names.txt")
+
+
+def private_patterns(path: str = PRIVATE_NAMES) -> list[tuple[str, str]]:
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        lines = (line.strip() for line in handle)
+        return [(line, "private name") for line in lines if line and not line.startswith("#")]
+
 
 #: Residue a real project left in shipped agents and skills. Checked in shipped
 #: files only: tests legitimately carry such names as fixtures (adopting a real
@@ -689,11 +700,12 @@ def check_single_tool_examples() -> None:
 
 def check_text_scans(skill_names: list[str]) -> None:
     absolute, host, project, shell = [], [], [], []
+    private = private_patterns()
     for rel, text in walk_text_files():
         if rel == "scripts/validate.py":
             continue
         scan(rel, text, ABSOLUTE_PATH_PATTERNS, "absolute path", absolute)
-        scan(rel, text, PROJECT_SPECIFIC_PATTERNS, "project-specific", project)
+        scan(rel, text, PROJECT_SPECIFIC_PATTERNS + private, "project-specific", project)
         if not _is_test_file(rel):
             scan(rel, text, SHIPPED_PROJECT_PATTERNS, "project-specific", project)
         scan(rel, text, NONPORTABLE_SHELL_PATTERNS, "non-portable shell", shell)

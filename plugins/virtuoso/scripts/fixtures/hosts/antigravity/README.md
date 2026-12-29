@@ -1,6 +1,6 @@
 # Antigravity host fixtures
 
-Captured 2026-11-18 on the owner's Windows 11 machine, Antigravity CLI `agy` 1.5.11, model
+Captured 2026-11-18 on a Windows 11 machine, Antigravity CLI `agy` 1.5.11, model
 `gemini-4-argon-medium`. Every run was headless: `agy -p "<prompt>" --output-format json`, run in a
 scratch folder with `--settings` that trusted the folder and allowed its commands. The files are
 test input for `tools/governance/hosts/antigravity.py`, and the guard and preflight tests use

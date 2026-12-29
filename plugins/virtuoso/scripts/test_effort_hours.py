@@ -20,7 +20,7 @@ from tools.governance.providers.mapping import Mapping
 
 STATUSES = Mapping().statuses
 AS_OF = "2026-11-18T12:00:00Z"
-SHIP = Deadline(id="ship", date=_dt.date(2026, 12, 30), owner="Evan", recorded="2026-11-18")
+SHIP = Deadline(id="ship", date=_dt.date(2026, 12, 30), owner="Sam", recorded="2026-11-18")
 BOTH = ("status", "effort", "effort_hours", "completed")
 
 

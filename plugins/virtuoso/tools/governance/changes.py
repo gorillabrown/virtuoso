@@ -107,31 +107,34 @@ LOCK_STALE_SECONDS = 60.0
 class _Lock:
     """An exclusive lock beside the ledger, so two writers never take the same id."""
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, what: str = "the change ledger"):
         self.path = path + ".lock"
+        self.what = what
 
     def __enter__(self):
         import time
         deadline = time.monotonic() + LOCK_WAIT_SECONDS
         while True:
             try:
-                handle = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(handle, str(os.getpid()).encode())
-                os.close(handle)
+                # Open while it is held: Windows then refuses to remove it, however old it looks.
+                self.handle = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(self.handle, str(os.getpid()).encode())
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):     # Windows: one being removed right now
                 try:
                     if time.time() - os.path.getmtime(self.path) > LOCK_STALE_SECONDS:
                         os.remove(self.path)          # our own lock, left by a crashed writer
                         continue
                 except OSError:
-                    continue
+                    pass                               # gone meanwhile: try again
                 if time.monotonic() > deadline:
-                    raise GovernanceError("the change ledger is locked by another writer (%s)"
-                                          % self.path)
+                    raise GovernanceError("%s can't be locked: another writer holds it, or its "
+                                          "folder refuses writes (%s)"
+                                          % (self.what, self.path))
                 time.sleep(0.05)
 
     def __exit__(self, *exc):
+        os.close(self.handle)
         try:
             os.remove(self.path)
         except OSError:

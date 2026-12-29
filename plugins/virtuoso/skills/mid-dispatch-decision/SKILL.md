@@ -91,7 +91,7 @@ of its working time. The instruction block opens with
 **Be succinct.** Read everything, reason thoroughly, present in the fewest accurate words —
 the implementation agent is waiting. Step 5 fits one screen (drop any justification point
 that doesn't change the decision); Step 6 is as short as the implementation agent needs.
-Under ULTRATHINK too: deep *thinking*, not deep *output*. Don't rush, don't pad: five minutes
+Under METATHINK too: deep *thinking*, not deep *output*. Don't rush, don't pad: five minutes
 of context loading prevents thirty of wrong-direction work; then earn agreement with
 clarity, not volume.
 
@@ -100,7 +100,7 @@ levers, risks, and decision **without opening any other document**; if they must
 something up, the recommendation has failed.
 
 - **No acronyms, no identifiers as proxies for ideas** — no rule or lesson numbers
-  (SRL-XXX), run IDs (CAL-XXX), dispatch IDs (SK-01B, FAS-1, IFG), FP-XX, or codenames.
+  (SRL-XXX), run IDs (CAL-XXX), dispatch IDs (ITEM-01B, REL-1), FP-XX, or codenames.
   Not "Rule 100 supports re-banding" but "when the underlying behaviour changes, the targets
   we tuned against the old behaviour are no longer the right targets — that argues for
   re-banding."
@@ -238,6 +238,10 @@ and Type 5 is never a comfort move to delay a hard decision.
 5. **It differs from the baseline calibration run on the same code state** — same code,
    different numbers, no intervening change.
 
+**Flaky tests are ruled on once.** The first decision on a flaky test (re-run, quarantine or
+fix) stands for every later pause it causes in this dispatch; cite that decision rather than
+ruling again.
+
 ### Step 4 — Cost-Benefit Analysis
 
 For each viable type (minimum two — the recommended and the best alternative):
@@ -264,6 +268,10 @@ option, choose the better cost-of-being-wrong profile and say so. Cite evidence 
 pause-message finding, (b) the spec's pre-authorization or scope fence, (c) the downstream
 dependency chain, (d) matching prior patterns or standing rules — paraphrased here,
 identified in the instruction block. No evidence means not enough analysis.
+
+**Never carry a correctness finding on a bare ruling.** A correctness finding is carried only
+with a named test showing it harmless; a ruling without one counts as no reason, whatever it
+says. The reasoned-ruling exception is for style, wording and coverage findings only.
 
 **Bundled pauses.** Several decision points at once (e.g. two authorization flags) are NOT
 collapsed: each gets its own Problem / Opportunity, Alternatives, Recommended Way Forward,
@@ -359,8 +367,8 @@ reasoning from them alone.
 - **Adversarial review** — offer it when the analysis rests on a hypothesis that, if wrong,
   flips the decision type; if it proves fragile, push toward Type 5 or 4, and say what to do
   with the review's output.
-- **ULTRATHINK** — Steps 2-5 at maximum depth; Step 6 stays concise.
-  Escalate to `/ultrathink` when the decision is genuinely hard, not merely consequential: the
+- **METATHINK** — Steps 2-5 at maximum depth; Step 6 stays concise.
+  Escalate to `/metathink` when the decision is genuinely hard, not merely consequential: the
   classification keeps flipping between two candidates, the options trade off on axes with
   no common unit (correctness vs. throughput vs. schedule), or the recommendation rests on an
   assumption nobody has stated (its assumption archaeology surfaces it). A high-stakes but
@@ -372,6 +380,6 @@ reasoning from them alone.
 
 ## Worked Example
 
-[references/example-sk01b.md](references/example-sk01b.md) walks through the SK-01B
+[references/example-item01b.md](references/example-item01b.md) walks through the ITEM-01B
 calibration drift decision (Type 1a — advance with pre-authorized full-cal). Its agent names
 are project-specific; adapt them to your project's roster.

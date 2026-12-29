@@ -11,6 +11,8 @@ Usage:
     python release.py X.Y.Z --redeploy     # resume publish/deploy/verify after main was
                                            # already released (bump+push done) but a later
                                            # gate failed
+    python release.py X.Y.Z --branch NAME  # release that pushed branch instead of main, when
+                                           # main carries work this release leaves out
     python release.py --dry-run            # all read-only gates vs the CURRENT state
     python release.py --public-tree        # print the public release tree and how it
                                            # differs from the public main; nothing else
@@ -81,6 +83,11 @@ PUBLIC_TREE = (".claude-plugin", ".gitattributes", ".github", ".gitignore", "LIC
 #: Names a publish target other than plugin.json's `repository` (tests use a local bare repo).
 PUBLIC_REMOTE_ENV = "VIRTUOSO_RELEASE_PUBLIC_REMOTE"
 _EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+#: A private project record carries this in its first two lines, and is never published.
+PRIVATE_MARKER = b"virtuoso-project-record v1 private"
+#: One pattern a line: names no published file may hold. Read from the release commit;
+#: never published itself.
+PRIVATE_NAMES = "docs/virtuoso/private-names.txt"
 
 
 class Gate(Exception):
@@ -120,7 +127,7 @@ def current_version():
 
 # --- step 1: preflight ---------------------------------------------------------------------
 
-def gate_preflight(target, redeploy=False):
+def gate_preflight(target, redeploy=False, branch="main", notes="", skip_suite=False):
     # Cheap usage gates first — a malformed target should fail in milliseconds, not after
     # a full suite run. --redeploy INVERTS the equality gate: it resumes a release whose
     # bump+push already landed, so the target must EQUAL the repo's current version.
@@ -139,13 +146,23 @@ def gate_preflight(target, redeploy=False):
         raise Gate("working tree not clean:\n" + st)
     say("[preflight] tree clean")
 
-    run(["git", "fetch", "origin"])
-    local = run(["git", "rev-parse", "main"]).stdout.strip()
-    remote = run(["git", "rev-parse", "origin/main"]).stdout.strip()
+    if branch != "main":
+        checked_out = run(["git", "branch", "--show-current"]).stdout.strip()
+        if checked_out != branch:
+            raise Gate("--branch %s, but %s is checked out" % (branch, checked_out or "no branch"))
+    # Full ref names throughout: a tag, or a branch called origin/<name>, can carry the short one.
+    ours, theirs = "refs/heads/" + branch, "refs/remotes/origin/" + branch
+    run(["git", "fetch", "origin", "+%s:%s" % (ours, theirs)])   # fails if origin has none
+    local = run(["git", "rev-parse", ours]).stdout.strip()
+    remote = run(["git", "rev-parse", theirs]).stdout.strip()
     if local != remote:
-        raise Gate("main != origin/main (%s vs %s) — reconcile before releasing"
-                   % (local[:9], remote[:9]))
-    say("[preflight] main == origin/main @ %s" % local[:9])
+        raise Gate("%s != origin/%s (%s vs %s) — reconcile before releasing"
+                   % (branch, branch, local[:9], remote[:9]))
+    say("[preflight] %s == origin/%s @ %s" % (branch, branch, local[:9]))
+
+    # Publishing checks these again; here they stop a release before its bump is pushed.
+    _check_notes(notes)
+    say("[preflight] %d public files, no private name" % len(public_tree_files("HEAD")))
 
     # The gate that was missing when v1.3.4/v1.3.5 shipped on red CI.
     p = run([sys.executable, os.path.join(SCRIPTS, "validate.py")], check=False)
@@ -153,11 +170,14 @@ def gate_preflight(target, redeploy=False):
         raise Gate("validate.py is RED — CI would fail:\n" + p.stdout.strip()[-600:])
     say("[preflight] validate.py green")
 
-    p = run([sys.executable, "-m", "pytest", PLUGIN, "-q"], check=False, timeout=SUITE_TIMEOUT)
-    tail = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else "(no output)"
-    if p.returncode != 0:
-        raise Gate("pytest RED: " + tail)
-    say("[preflight] pytest green: %s" % tail)
+    if skip_suite:
+        say("[preflight] FULL TEST SUITE SKIPPED (--skip-suite): this commit is not proved by it")
+    else:
+        p = run([sys.executable, "-m", "pytest", PLUGIN, "-q"], check=False, timeout=SUITE_TIMEOUT)
+        tail = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else "(no output)"
+        if p.returncode != 0:
+            raise Gate("pytest RED: " + tail)
+        say("[preflight] pytest green: %s" % tail)
 
     p = run([sys.executable, os.path.join(SCRIPTS, "bump_version.py"), "--check"], check=False)
     if p.returncode != 0 or "in sync" not in p.stdout:
@@ -255,7 +275,7 @@ def _expected_release_files():
         return {"plugins/virtuoso/.claude-plugin/plugin.json", ".claude-plugin/marketplace.json"}
 
 
-def do_bump_and_push(target, notes):
+def do_bump_and_push(target, notes, branch="main"):
     p = run([sys.executable, os.path.join(SCRIPTS, "bump_version.py"), target], check=False)
     if p.returncode != 0 or "All declared files in sync at %s" % target not in p.stdout:
         raise Gate("bump did not report in-sync at %s:\n%s" % (target, p.stdout.strip()[-400:]))
@@ -273,7 +293,7 @@ def do_bump_and_push(target, notes):
     run(["git", "add", "--", *sorted(expected)])
     msg = "chore(release): v%s — %s" % (target, notes or "release")
     run(["git", "commit", "-m", msg])
-    run(["git", "push", "origin", "main"])
+    run(["git", "push", "origin", "refs/heads/%s:refs/heads/%s" % (branch, branch)])
     say("[git] release commit pushed: %s" % run(["git", "rev-parse", "--short", "HEAD"]).stdout.strip())
 
 
@@ -319,7 +339,8 @@ def public_remote():
 
 def public_tree_files(ref="HEAD"):
     """The public repository's files at ``ref``, as (mode, sha, path) in tree order.
-    Raises Gate, naming it, when a PUBLIC_TREE entry is missing."""
+    Raises Gate, naming it, when a PUBLIC_TREE entry is missing, a file is a private
+    project record, or a file holds a private name."""
     raw = _git(["ls-tree", "-r", "-z", "--full-tree", ref, "--", *PUBLIC_TREE])
     entries = []
     for record in raw.split(b"\0"):
@@ -337,7 +358,65 @@ def public_tree_files(ref="HEAD"):
     if missing:
         raise Gate("public path(s) missing from %s: %s -- rename or drop one only by "
                    "editing PUBLIC_TREE" % (ref, ", ".join(missing)))
+    names = _private_names(ref)
+    private, named = [], []
+    for path, body in _bodies(entries):
+        # Only in the first two lines: a file that merely mentions the marker still publishes.
+        if PRIVATE_MARKER in b"\n".join(body.split(b"\n", 2)[:2]):
+            private.append(path)
+        text = path + "\n" + body.decode("utf-8", "replace")
+        lines = ["%s:%d" % (path, number) for number, line in enumerate(text.split("\n"))
+                 if any(name.search(line) for name in names)]       # line 0 is the path
+        named += lines or ([path] if any(name.search(_unhidden(text)) for name in names) else [])
+    if private:
+        raise Gate("private project record(s) in the release tree: %s -- remove them from "
+                   "the commit; a record is never published" % ", ".join(private))
+    if named:
+        raise Gate("private name(s) from %s in the release tree: %s -- reword them first"
+                   % (PRIVATE_NAMES, ", ".join(named[:20])))
     return entries
+
+
+def _private_names(ref):
+    """The patterns PRIVATE_NAMES holds at ``ref``. No list, no release: a check that cannot
+    run must not read as passed."""
+    raw = _git(["show", "%s:%s" % (ref, PRIVATE_NAMES)], check=False)
+    try:
+        lines = [line.strip() for line in raw.decode("utf-8-sig").splitlines()]
+        names = [re.compile(line) for line in lines if line and not line.startswith("#")]
+    except (UnicodeDecodeError, re.error) as exc:
+        raise Gate("%s cannot be read at %s: %s" % (PRIVATE_NAMES, ref, exc))
+    if not names:
+        raise Gate("%s is missing or empty at %s: without it nothing checks the release for "
+                   "private names" % (PRIVATE_NAMES, ref))
+    return names
+
+
+def _unhidden(text):
+    """``text`` on one line, without what can hide a name from a pattern: the NULs of UTF-16,
+    JSON's \\n, \\r, \\t and \\uXXXX (a colour code's rest too), %XX, and line breaks inside a
+    name of several words, with the comment or quote mark that starts the next line."""
+    text = re.sub(r"(?m)^[ \t]*[#>*]+", " ", text.replace("\0", ""))
+    return " ".join(re.sub(r"\\u[0-9A-Fa-f]{4}(?:\[[0-9;]*m)?|\\[nrt]|%[0-9A-Fa-f]{2}", " ", text).split())
+
+
+def _check_notes(notes):
+    """The notes become the public commit's message, which is never taken back."""
+    if any(name.search(text) for name in _private_names("HEAD")
+           for text in (notes, _unhidden(notes))):
+        raise Gate("--notes holds a private name from %s; it would be published" % PRIVATE_NAMES)
+
+
+def _bodies(entries):
+    """Each entry's path and content, in order."""
+    raw = _git(["cat-file", "--batch"],
+               input="".join(sha + "\n" for _mode, sha, _path in entries).encode("ascii"))
+    at = 0
+    for _mode, _sha, path in entries:
+        end = raw.index(b"\n", at)
+        size = int(raw[at:end].split()[2])
+        yield path, raw[end + 1:end + 1 + size]
+        at = end + 1 + size + 1
 
 
 def _write_public_tree(entries):
@@ -372,7 +451,7 @@ def _changes(old_tree, new_tree):
     return list(zip(parts[0::2], parts[1::2]))
 
 
-def publish_release(target, notes="", preview=False):
+def publish_release(target, notes="", preview=False, branch="main"):
     """Step 5: make the public repository's main carry the release tree and nothing else.
 
     The tree is PUBLIC_TREE at the release commit, built from git objects. It lands as one
@@ -390,9 +469,11 @@ def publish_release(target, notes="", preview=False):
                    "repository and publish to the public one" % remote)
     head = _git(["rev-parse", "HEAD"]).decode("ascii").strip()
     if not preview:
-        main_ref = _git(["rev-parse", "--verify", "-q", "refs/heads/main"], check=False)
-        if main_ref.decode("ascii").strip() != head:
-            raise Gate("HEAD is not main; the release commit is main's, so publish from main")
+        release_ref = _git(["rev-parse", "--verify", "-q", "refs/heads/" + branch], check=False)
+        if release_ref.decode("ascii").strip() != head:
+            raise Gate("HEAD is not %s; the release commit is %s's, so publish from %s"
+                       % (branch, branch, branch))
+    _check_notes(notes)
     entries = public_tree_files(head)
     tree = _write_public_tree(entries)
     public_main = _remote_ref(remote, "refs/heads/main")
@@ -593,6 +674,11 @@ def main():
     ap.add_argument("--redeploy", action="store_true",
                     help="resume publish/deploy/verify for the CURRENT (already bumped+pushed) "
                          "version")
+    ap.add_argument("--branch", default="main",
+                    help="release this branch instead of main: it must be checked out, clean "
+                         "and equal to its own origin copy, and only it is pushed")
+    ap.add_argument("--skip-suite", action="store_true",
+                    help="do not run the full test suite; only on the owner's own word")
     ap.add_argument("--public-tree", action="store_true",
                     help="print the public release tree and how it differs from the public "
                          "main, then exit; reads only")
@@ -618,7 +704,9 @@ def main():
     # suspect must never become the active install target.
     progress = []
     try:
-        cur = gate_preflight(None if a.dry_run else a.version, redeploy=a.redeploy)
+        cur = gate_preflight(None if a.dry_run else a.version, redeploy=a.redeploy,
+                             branch=a.branch, notes=a.notes,
+                             skip_suite=a.skip_suite)
         _data, entry = _validated_registry()
         installed_root = entry["installPath"]
         if not os.path.isfile(os.path.join(installed_root, WRITER_REL)):
@@ -636,11 +724,11 @@ def main():
         if a.redeploy:
             say("[redeploy] resuming deploy/verify for already-released v%s" % a.version)
         else:
-            do_bump_and_push(a.version, a.notes)
+            do_bump_and_push(a.version, a.notes, a.branch)
         # Same state either way (preflight proved main==origin at target), but the failure
         # report distinguishes "pushed in THIS run" from "verified as already released".
-        progress.append("released-to-main" if not a.redeploy else "release-verified-preexisting")
-        publish_release(a.version, a.notes)
+        progress.append("released-to-origin" if not a.redeploy else "release-verified-preexisting")
+        publish_release(a.version, a.notes, branch=a.branch)
         progress.append("published")
         cache_dir = deploy_cache(a.version)
         progress.append("cache-installed")
@@ -654,10 +742,11 @@ def main():
         return 0
     except Gate as exc:
         say("\nGATE FAILURE:\n%s" % exc)
-        if "released-to-main" in progress or "release-verified-preexisting" in progress:
-            how = ("bump commit pushed in this run" if "released-to-main" in progress
+        if "released-to-origin" in progress or "release-verified-preexisting" in progress:
+            how = ("bump commit pushed in this run" if "released-to-origin" in progress
                    else "already released prior to this run")
-            say("\nSTATE: main IS RELEASED (%s). Completed: %s." % (how, ", ".join(progress)))
+            say("\nSTATE: %s IS RELEASED (%s). Completed: %s."
+                % (a.branch, how, ", ".join(progress)))
             if "published" not in progress:
                 say("The public repository has NOT received this release; --redeploy "
                     "publishes it first (publishing again is a no-op).")
@@ -665,9 +754,12 @@ def main():
                 say("The registry was already updated — investigate before trusting the install.")
             else:
                 say("The registry still points at the PREVIOUS version; the machine keeps "
-                    "working. Resume with: release.py %s --redeploy" % (a.version or ""))
+                    "working. Resume with: release.py %s --redeploy%s"
+                    % (a.version or "", "" if a.branch == "main" else " --branch " + a.branch))
         else:
-            say("\nSTATE: nothing was released. Completed: %s." % (", ".join(progress) or "none"))
+            say("\nSTATE: nothing was released%s. Completed: %s."
+                % (" by this run; the version bump was already on origin" if a.redeploy else "",
+                   ", ".join(progress) or "none"))
         return 1
 
 

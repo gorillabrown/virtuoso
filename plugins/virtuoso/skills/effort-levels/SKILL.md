@@ -154,7 +154,7 @@ APIs, runtime context it can't see), more thinking won't fill that gap.
 
 **Budget vs. method.** Max buys thinking capacity; it does not supply a procedure for
 spending it. On the analytical problems above — the mysterious bug, the architecture call,
-the risky refactor — pair it with `/ultrathink`, the protocol that converts the budget into
+the risky refactor — pair it with `/metathink`, the protocol that converts the budget into
 structured depth (assumption archaeology first, then multi-dimensional analysis, then a
 validation pass). Max on its own is a larger budget with no method; set the two together.
 

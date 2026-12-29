@@ -153,15 +153,15 @@ of this kind."
 
 ### Rule 4 — Complete sentences, never fragments
 
-✗ "**Gate fix** — hybrid revert; secondary gate cleared at 20.90%."
+✗ "**Gate fix** — partial revert; secondary gate cleared at 19.80%."
 
 ✓ "**Gate fix** — the broken secondary gate is fixed. Reverting to a clean
-baseline cleared it at 20.9%, inside the target band, which unblocks the rest of
+baseline cleared it at 19.8%, inside the target band, which unblocks the rest of
 the cluster."
 
 ### Rule 5 — Expand or paraphrase acronyms
 
-✗ "**Flash symmetry** — added Sec-INT flash mult; ref overshot at 70, retuned to 60."
+✗ "**Flash symmetry** — added sec-ch bonus mult; overshot at 50, retuned to 40."
 
 ✓ "**Flash symmetry** — secondary-channel specialists now receive a finish bonus
 comparable to primary-channel specialists, evening out the two channels. An

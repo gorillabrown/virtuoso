@@ -50,24 +50,15 @@ lessons-applied, read `previousComplete`'s, and name the interrupted review in t
 assessment.
 
 Read too every entry in the registered `findings` role whose latest **Disposition** is
-still `open`. Each open finding is carried into the plan: fixed by a planned item,
-accepted with a reason, or turned into a lesson — recorded by appending a disposition
-under its id. A finding left open across two reviews is named in the assessment.
+still `open`, and list each as a fact. A finding left open across two reviews is named in
+the assessment.
 
 Beside the open findings, read the open **board comments** — the notes people left on
 the roadmap board's rows, saved or exported into the registered `boardComments` file:
 
     "$HOME/.virtuoso/bin/virtuoso" board_comments --root .
 
-Address, adopt or answer each one. A comment on live work is input to that item's plan
-or specification; a comment on finished work (the Completed tab) is a follow-up
-candidate, proposed as a new item, never a change to the closed one. Mark each answered
-comment resolved, which greys it out on the page:
-
-    "$HOME/.virtuoso/bin/virtuoso" board_comments --root . --actor roadmap-review --resolve <ID> --answer "<what the review did>" --apply
-
-The board never edits the register or the roadmap; its comments reach them only through
-this review. Resolving changes the comments file, so preflight reads `board: stale`
-until D.7 regenerates the page later in this review.
+List each open comment with the item it is on. What to do about the findings and the comments is
+decided in C.3 ([plan.md](plan.md) § C.3 Open findings and board comments), not here.
 
 Return to SKILL.md B.4.

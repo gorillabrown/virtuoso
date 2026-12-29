@@ -65,7 +65,8 @@ now. For each `executed` entry, per `HB-<n>` item it closed out:
 
 A run that stopped partway returns its entry to `planned`, and the trail note names the
 items that did close out. That entry is absorbed in two halves. The closed-out items take
-the steps above, using their own close-outs. The rest go to C.3 as queued items. Record
-the entry's absorption once, naming every item it became.
+the steps above, using their own close-outs. The rest go to C.3 as queued items. Skip
+step 4 for this entry: its absorption is recorded once, naming every item it became, with C.3's
+own writes after C.7.
 
 Return to SKILL.md A.5.

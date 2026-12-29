@@ -13,13 +13,20 @@ Read the provider description and negotiate before starting:
 | re-sequence the conveyor belt | `read-sequence` **and** `write-status` on a sequence field |
 | replenish the dispatch buffer | `store-spec-link` (or inline specs — see policy) |
 | record completion in Phase A (by `/dispatch-closeout`, A.4) | `record-completion` |
-| register a newly specified item that has no row yet | `create-item` |
+| register a newly specified item that has no row yet | `create-item`, and this ceremony named in `policy.workRegister.creators` when that is set |
 | absorb a held ad hoc plan (Phase A.4b, C.3) | `create-item`, plus `record-completion` for one that already ran |
 
 If a capability you need is missing, say so plainly and adjust the plan before
 starting. Example: a project whose register is a read-only snapshot can still get
 Phases A–C as a *report*, but Phase D cannot write status back — offer the report
 and stop, rather than starting and failing halfway.
+
+## A review that stopped partway
+
+When the resolver's `previous` is not its `previousComplete`, the last review stopped before its
+phase brief. Ask whether to finish it or start a new one. To finish it, run `review --date` with
+that review's own date, and follow [staged-review.md](staged-review.md) § Picking a review up
+again.
 
 ## The three roles
 

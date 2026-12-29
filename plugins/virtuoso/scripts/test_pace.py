@@ -1,9 +1,8 @@
 """Pace against a dated deadline (v1.8.1): the engine, ``kpis``, and the board.
 
-The acceptance fixture is the Gloves of Glory roadmap review of 2026-09-22, whose
-figures an operator derived by hand because the plugin could not: 60 items and
+The acceptance fixture is a roadmap whose figures were derived by hand: 60 items and
 235.5 points remaining, 201.0 of them blocked, twelve completions in the trailing
-four weeks, and a deadline of 2027-01-01 for "the overall game build".
+four weeks, and a deadline of 2027-01-01 for the first release.
 """
 from __future__ import annotations
 
@@ -18,15 +17,15 @@ from tools.governance.providers.mapping import Mapping
 
 STATUSES = Mapping().statuses
 AS_OF = "2026-09-22T12:00:00Z"
-GAME_BUILD = Deadline(id="game-build", date=_dt.date(2027, 1, 1), owner="Evan",
-                      label="Overall game build", recorded="2026-09-22")
+FIRST_RELEASE = Deadline(id="first-release", date=_dt.date(2027, 1, 1), owner="Sam",
+                      label="First release", recorded="2026-09-22")
 
 
 def item(item_id, effort="m", status=base.QUEUED, **fields):
     return base.WorkItem(id=item_id, status=status, raw_status=status, effort=effort, **fields)
 
 
-def gog_items():
+def sample_items():
     """40 unblocked items (34.5 points) and 20 blocked (201.0 points)."""
     sizes = ["xs"] * 30 + ["s-m"] * 6 + ["m"] * 2 + ["xs-s"] * 2
     blocked = ["xl"] * 5 + ["l"] * 11 + ["m-l"] * 2 + ["s"] + ["s-m"]
@@ -46,7 +45,7 @@ def record(n, day, result="completed", item_id=None, corrects=""):
                         completed=day, result=result, corrects=corrects)
 
 
-def gog_ledger():
+def sample_ledger():
     days = ["2026-08-26", "2026-08-28", "2026-09-01", "2026-09-03", "2026-09-08",
             "2026-09-10", "2026-09-15", "2026-09-17", "2026-09-21", "2026-09-22"]
     records = [record(1, "2026-08-25")]                           # the day before the window
@@ -61,16 +60,16 @@ def source(records, label="terminalLedger: CompletedWork.Ledger.md"):
     return pace.CompletionSource(pace.from_ledger(records, STATUSES), label)
 
 
-def compute(deadline=GAME_BUILD, items=None, records=None, **kwargs):
-    snap = kwargs.pop("snap", None) or snapshot(gog_items() if items is None else items)
-    src = kwargs.pop("src", None) or source(gog_ledger() if records is None else records)
+def compute(deadline=FIRST_RELEASE, items=None, records=None, **kwargs):
+    snap = kwargs.pop("snap", None) or snapshot(sample_items() if items is None else items)
+    src = kwargs.pop("src", None) or source(sample_ledger() if records is None else records)
     return pace.compute(deadline, snap, src, **kwargs)
 
 
 # --- the acceptance fixture ---------------------------------------------------
 
 
-def test_gog_figures():
+def test_sample_figures():
     report = compute().as_dict()
     assert report["asOf"] == "2026-09-22"
     assert report["daysRemaining"] == 101
@@ -93,16 +92,16 @@ def test_gog_figures():
     assert report["projectedFinish"]["items"] == "2027-02-09"
 
 
-def test_gog_trailing_points_are_not_computable_when_finished_items_left_the_register():
+def test_sample_trailing_points_are_not_computable_when_finished_items_left_the_register():
     report = compute()
     assert report.trailing["points"] is None
     assert "absent from the register" in report.missing["trailing.points"][0]
     assert report.verdict == "behind"                   # items still carry the verdict
 
 
-def test_gog_renders_the_verdict_projection_and_blocked_share():
+def test_sample_renders_the_verdict_projection_and_blocked_share():
     text = compute().render()
-    assert "game-build  Overall game build: due 2027-01-01, owner Evan" in text
+    assert "first-release  First release: due 2027-01-01, owner Sam" in text
     assert "101 days, 14.43 weeks remain" in text
     assert "60 items, 235.5 points remain" in text
     assert "201.0 points (85.4% of remaining points)" in text
@@ -115,7 +114,7 @@ def test_gog_renders_the_verdict_projection_and_blocked_share():
 
 def test_trailing_points_when_the_register_keeps_finished_items():
     done = [item("DONE-%03d" % n, "l", base.COMPLETED) for n in range(2, 14)]
-    report = compute(items=gog_items() + done)
+    report = compute(items=sample_items() + done)
     assert report.trailing["points"] == 12 * 8 / 4                 # 24.0 points a week
     assert report.unit_verdicts == {"items": "behind", "points": "ahead"}
     assert report.verdict == "behind" and report.basis == ["items"]  # the worse unit
@@ -131,19 +130,19 @@ def test_the_window_is_half_open():
 
 
 def test_an_undatable_completion_makes_trailing_not_computable():
-    report = compute(records=gog_ledger() + [record(20, "last Tuesday")])
+    report = compute(records=sample_ledger() + [record(20, "last Tuesday")])
     assert report.trailing["items"] is None
     assert "TR-020" in report.missing["trailing"][0]
     assert report.verdict == pace.NOT_COMPUTABLE
 
 
 def test_an_undatable_record_that_is_not_a_completion_does_not_block():
-    report = compute(records=gog_ledger() + [record(20, "n/a", "dissolved")])
+    report = compute(records=sample_ledger() + [record(20, "n/a", "dissolved")])
     assert report.trailing["items"] == 3.0
 
 
 def test_a_correction_replaces_what_it_corrects():
-    records = gog_ledger() + [LedgerRecord(record_id="TR-015", item_id="", completed="",
+    records = sample_ledger() + [LedgerRecord(record_id="TR-015", item_id="", completed="",
                                            result="dissolved", corrects="TR-002")]
     report = compute(records=records)
     assert report.trailing["completions"] == 11
@@ -166,9 +165,9 @@ def test_register_completion_dates_when_no_ledger_is_registered():
     done = [item("D-1", "m", base.COMPLETED, completed="2026-09-01"),
             item("D-2", "m", base.COMPLETED, completed="2026-09-20T09:00:00Z"),
             item("D-3", "m", base.DISSOLVED, completed="2026-09-02")]
-    snap = snapshot(gog_items() + done)
+    snap = snapshot(sample_items() + done)
     src = pace.CompletionSource(pace.from_register(snap.items), "workRegister")
-    report = pace.compute(GAME_BUILD, snap, src)
+    report = pace.compute(FIRST_RELEASE, snap, src)
     assert report.trailing["completions"] == 2
     assert report.trailing["points"] == 6 / 4
     assert report.trailing["excluded"] == {"dissolved": 1}
@@ -191,7 +190,7 @@ def test_ledger_history_shorter_than_the_window_is_noted():
 
 
 def _scoped(field, *values):
-    return Deadline(id="b3", date=_dt.date(2027, 1, 1), owner="Evan",
+    return Deadline(id="b3", date=_dt.date(2027, 1, 1), owner="Sam",
                     scope_field=field, scope_values=tuple(values))
 
 
@@ -239,7 +238,7 @@ def test_every_scoped_item_terminal_is_met():
 
 @pytest.mark.parametrize("due, days", [("2026-09-22", 0), ("2026-09-01", -21)])
 def test_a_date_that_has_arrived_with_work_remaining_is_overdue(due, days):
-    deadline = Deadline(id="x", date=_dt.date.fromisoformat(due), owner="Evan")
+    deadline = Deadline(id="x", date=_dt.date.fromisoformat(due), owner="Sam")
     report = compute(deadline)
     assert report.verdict == "overdue"
     assert report.days_remaining == days
@@ -270,35 +269,35 @@ def test_zero_tolerance_is_exact():
 
 def test_ties_name_both_units():
     done = [item("DONE-%03d" % n, "xs", base.COMPLETED) for n in range(2, 14)]
-    report = compute(items=gog_items() + done)            # 1.5 points a week: behind too
+    report = compute(items=sample_items() + done)            # 1.5 points a week: behind too
     assert report.unit_verdicts == {"items": "behind", "points": "behind"}
     assert report.basis == ["items", "points"]
 
 
 def test_a_stale_snapshot_is_flagged_and_measured_as_of_its_own_date():
-    report = compute(snap=snapshot(gog_items(), taken_at="2026-09-01T00:00:00Z", stale=True))
+    report = compute(snap=snapshot(sample_items(), taken_at="2026-09-01T00:00:00Z", stale=True))
     assert report.stale is True
     assert report.days_remaining == 122
     assert any("stale" in n for n in report.notes)
 
 
 def test_an_unreadable_snapshot_time_is_named():
-    report = compute(snap=snapshot(gog_items(), taken_at="yesterday"))
+    report = compute(snap=snapshot(sample_items(), taken_at="yesterday"))
     assert report.verdict == pace.NOT_COMPUTABLE
     assert "snapshot time" in report.missing["asOf"][0]
 
 
 def test_unsized_remaining_work_makes_points_not_computable_but_not_items():
-    report = compute(items=gog_items() + [item("U-1", effort="")])
+    report = compute(items=sample_items() + [item("U-1", effort="")])
     assert report.remaining["points"] is None
     assert "U-1" in report.missing["remaining.points"][0]
     assert report.verdict == "behind" and report.basis == ["items"]
 
 
 def test_deadlines_are_reported_in_date_order_and_share_capacity():
-    later = Deadline(id="c", date=_dt.date(2027, 6, 1), owner="Evan")
-    reports = pace.compute_all([later, GAME_BUILD], snapshot(gog_items()), source(gog_ledger()))
-    assert [r.deadline.id for r in reports] == ["game-build", "c"]
+    later = Deadline(id="c", date=_dt.date(2027, 6, 1), owner="Sam")
+    reports = pace.compute_all([later, FIRST_RELEASE], snapshot(sample_items()), source(sample_ledger()))
+    assert [r.deadline.id for r in reports] == ["first-release", "c"]
     assert all(any("shared capacity" in n for n in r.notes) for r in reports)
 
 
@@ -551,7 +550,7 @@ def test_the_board_renders_the_pace_tile(paced):
 
 def _concern(verdict):
     return {"verdict": verdict, "reason": "trailing 3.00 items/week is 72% of the 4.16 required",
-            "deadline": {"label": "Overall game build", "date": "2027-01-01"}}
+            "deadline": {"label": "First release", "date": "2027-01-01"}}
 
 
 def test_behind_or_overdue_replaces_proceed_only():
@@ -559,7 +558,7 @@ def test_behind_or_overdue_replaces_proceed_only():
     assert concern["verdict"] == "behind"
     said = health_mod._recommendation(0, 5, 5, {}, False, concern)
     assert said.startswith("Run the roadmap-review ceremony: pace is behind against "
-                           "Overall game build (due 2027-01-01)")
+                           "First release (due 2027-01-01)")
     assert health_mod._recommendation(0, 5, 5, {}, False, None).startswith("Proceed")
     # stale, drift, and a short buffer keep their priority
     assert "stale" in health_mod._recommendation(0, 5, 5, {}, True, concern)
@@ -586,19 +585,19 @@ def test_an_empty_ledger_is_not_computable_not_zero():
 
 def test_a_ledger_read_in_the_wrong_layout_is_named_not_zero():
     """Columns shifted: the result cell holds evidence text, the date cell a title."""
-    shifted = [LedgerRecord(record_id="289", item_id="2026-09-21", completed="Lineage close-out",
-                            result="reviewed decision packet")]
+    shifted = [LedgerRecord(record_id="12", item_id="2026-09-21", completed="Export fix",
+                            result="reviewed evidence file")]
     report = compute(records=shifted)
     assert report.verdict == pace.NOT_COMPUTABLE
     message = report.missing["trailing"][0]
     assert "none whose result reads as completed" in message
-    assert "reviewed decision packet" in message
+    assert "reviewed evidence file" in message
 
 
 def test_a_register_that_keeps_no_finished_items_is_not_computable():
-    snap = snapshot(gog_items())
+    snap = snapshot(sample_items())
     src = pace.CompletionSource(pace.from_register(snap.items), "workRegister completion dates")
-    report = pace.compute(GAME_BUILD, snap, src)
+    report = pace.compute(FIRST_RELEASE, snap, src)
     assert report.verdict == pace.NOT_COMPUTABLE
     assert "workRegister completion dates holds no terminal records" in report.missing["trailing"][0]
 
@@ -619,35 +618,35 @@ def test_the_trailing_source_is_rendered():
 from tools.governance import policy as policy_mod  # noqa: E402
 from tools.governance.providers import ledger as ledger_mod  # noqa: E402
 
-GOG_HEADER = ("Seq,Sprint Code,Phase,Stage,Title,LOE,Dependencies,Implementation Status,"
+SAMPLE_HEADER = ("Seq,Sprint Code,Phase,Stage,Title,LOE,Dependencies,Implementation Status,"
               "Written Status,Branch,Date Started,Date Completed,Close-Out File,Description,Notes")
-GOG_MAPPING = {"itemId": "Sprint Code", "completed": "Date Completed",
+SAMPLE_MAPPING = {"itemId": "Sprint Code", "completed": "Date Completed",
                "result": "Implementation Status", "evidence": "Close-Out File"}
 
 
-def gog_csv(path, rows):
-    lines = [GOG_HEADER]
+def sample_csv(path, rows):
+    lines = [SAMPLE_HEADER]
     for code, status, done in rows:
         lines.append(',%s,Phase X,Stage,"Title, with a comma",S,,%s,Full Spec,,,%s,'
                      'CloseOut.%s.md,"desc","notes"' % (code, status, done, code))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def test_gog_columns_read_through_the_mapping(tmp_path):
+def test_sample_columns_read_through_the_mapping(tmp_path):
     path = tmp_path / "CompletedLedger.csv"
-    gog_csv(path, [("arch-truth", "Completed", "2026-09-22"),
-                   ("SK-AUDIT15", "Superseded", "2026-09-22")])
+    sample_csv(path, [("ITEM-1", "Completed", "2026-09-22"),
+                   ("ITEM-2", "Superseded", "2026-09-22")])
     records = ledger_mod.TerminalLedger(str(path), fmt="csv",
-                                        field_mappings=GOG_MAPPING).records()
+                                        field_mappings=SAMPLE_MAPPING).records()
     assert [(r.item_id, r.result, r.completed, r.evidence) for r in records] == [
-        ("arch-truth", "Completed", "2026-09-22", "CloseOut.arch-truth.md"),
-        ("SK-AUDIT15", "Superseded", "2026-09-22", "CloseOut.SK-AUDIT15.md")]
+        ("ITEM-1", "Completed", "2026-09-22", "CloseOut.ITEM-1.md"),
+        ("ITEM-2", "Superseded", "2026-09-22", "CloseOut.ITEM-2.md")]
     assert records[0].extra["Title"] == "Title, with a comma"
 
 
-def test_unmapped_gog_columns_read_as_blank_and_pace_says_so(tmp_path):
+def test_unmapped_sample_columns_read_as_blank_and_pace_says_so(tmp_path):
     path = tmp_path / "CompletedLedger.csv"
-    gog_csv(path, [("arch-truth", "Completed", "2026-09-22")])
+    sample_csv(path, [("ITEM-1", "Completed", "2026-09-22")])
     records = ledger_mod.TerminalLedger(str(path), fmt="csv").records()
     assert records[0].item_id == "" and records[0].result == ""
     report = compute(records=records)
@@ -671,10 +670,10 @@ def test_a_mapped_field_never_falls_back_to_a_default_header():
 
 def test_an_append_lands_under_the_projects_own_header(tmp_path):
     path = tmp_path / "CompletedLedger.csv"
-    gog_csv(path, [("arch-truth", "Completed", "2026-09-22")])
+    sample_csv(path, [("ITEM-1", "Completed", "2026-09-22")])
     before = path.read_text(encoding="utf-8")
     ledger = ledger_mod.TerminalLedger(str(path), fmt="csv", writers=["dispatch-closeout"],
-                                       field_mappings=GOG_MAPPING)
+                                       field_mappings=SAMPLE_MAPPING)
     appended = ledger.append(ledger_mod.LedgerRecord(
         record_id="", item_id="NEW-1", completed="2026-09-23", result="Completed",
         evidence="CloseOut.NEW-1.md"), actor="dispatch-closeout")
@@ -685,12 +684,12 @@ def test_an_append_lands_under_the_projects_own_header(tmp_path):
     assert (row["Sprint Code"], row["Implementation Status"], row["Date Completed"],
             row["Close-Out File"], row["Title"]) == \
         ("NEW-1", "Completed", "2026-09-23", "CloseOut.NEW-1.md", "")
-    assert [r.item_id for r in ledger.records()] == ["arch-truth", "NEW-1"]
+    assert [r.item_id for r in ledger.records()] == ["ITEM-1", "NEW-1"]
 
 
 def test_an_append_with_no_column_for_a_field_is_refused_and_writes_nothing(tmp_path):
     path = tmp_path / "CompletedLedger.csv"
-    gog_csv(path, [("arch-truth", "Completed", "2026-09-22")])
+    sample_csv(path, [("ITEM-1", "Completed", "2026-09-22")])
     before = path.read_bytes()
     ledger = ledger_mod.TerminalLedger(str(path), fmt="csv", writers=["dispatch-closeout"])
     with pytest.raises(ledger_mod.LedgerError) as refused:
@@ -722,9 +721,9 @@ def test_ledger_mapping_validation(mappings, fragment):
     assert len(problems) == 1 and fragment in problems[0]
 
 
-def test_gog_shaped_workspace_paces_through_the_mapping(paced):
+def test_sample_shaped_workspace_paces_through_the_mapping(paced):
     ledger_path = paced / "CompletedLedger.csv"
-    gog_csv(ledger_path, [("DONE-A", "Completed", days_ago(2)),
+    sample_csv(ledger_path, [("DONE-A", "Completed", days_ago(2)),
                           ("DONE-B", "Completed", days_ago(10)),
                           ("DONE-C", "Superseded", days_ago(5)),
                           ("OLD-1", "Completed", days_ago(90))])
@@ -738,7 +737,7 @@ def test_gog_shaped_workspace_paces_through_the_mapping(paced):
 
     applied = run(REGISTRY_CLI, "--root", str(paced), "--actor", "project-profile",
                   "policy-set", "terminalLedger.fieldMappings", "--value-json",
-                  json.dumps(GOG_MAPPING), "--apply")
+                  json.dumps(SAMPLE_MAPPING), "--apply")
     assert applied.returncode == 0, applied.stdout + applied.stderr
     [report] = json.loads(kpis(paced, "--json").stdout)["pace"]
     assert report["trailing"]["completions"] == 2
@@ -758,14 +757,14 @@ def sized(records, effort, numbers=range(2, 14)):
 
 
 def test_trailing_points_read_effort_from_the_ledger():
-    report = compute(records=sized(gog_ledger(), "l"))
+    report = compute(records=sized(sample_ledger(), "l"))
     assert report.trailing["points"] == 12 * 8 / 4
     assert report.unit_verdicts["points"] == "ahead"
 
 
 def test_the_ledger_effort_wins_over_the_register():
     done = [item("DONE-%03d" % n, "xs", base.COMPLETED) for n in range(2, 14)]
-    report = compute(items=gog_items() + done, records=sized(gog_ledger(), "l"))
+    report = compute(items=sample_items() + done, records=sized(sample_ledger(), "l"))
     assert report.trailing["points"] == 24.0
 
 
@@ -776,7 +775,7 @@ def test_a_completion_sized_by_neither_source_names_the_effort_column():
 
 
 def test_an_empty_window_over_an_unsized_register_is_still_not_computable():
-    unsized = snapshot(gog_items(), fields=("status", "completed"))
+    unsized = snapshot(sample_items(), fields=("status", "completed"))
     report = compute(records=[record(1, "2026-01-05")], snap=unsized)
     assert report.trailing["completions"] == 0 and report.trailing["points"] is None
 
@@ -829,7 +828,7 @@ def test_this_projects_ledger_paces_points_once_sized(tmp_path):
         book.append(LedgerRecord(record_id=book.next_record_id(), item_id="", completed="",
                                  result="", corrects=r.record_id, effort=sizes[r.item_id]),
                     actor="roadmap-review", correction=True)
-    report = pace.compute(GAME_BUILD, snapshot([item("VIR-013", "s")],
+    report = pace.compute(FIRST_RELEASE, snapshot([item("VIR-013", "s")],
                                                taken_at="2026-10-08T12:00:00Z"),
                           source(book.records()))
     assert report.trailing["completions"] == 8

@@ -19,7 +19,7 @@ or a gate triggered early stop, say so directly.
 ---
 Task Plan — DISPATCH-NAME | [X% of authorized scope] Outcome summary.
 ✓ 1.   Zeus:   Load spec, build plan, assign owners                  [cross-cutting] — 20 → 24 min
-✓ 2.   hercules:       Modify calc_defense_effectiveness() — WEIGHT 3.0→2.0 [bounded] — 25 → 31 min
+✓ 2.   hercules:       Modify calc_shipping_cost() — WEIGHT 3.0→2.0 [bounded] — 25 → 31 min
 ...
 ✗ 9.   socrates:       Full verification sweep — CANCELLED (pivot stop)          [bounded]
 ---
@@ -31,7 +31,7 @@ Worker Utilization Summary
 │ hermes      │ #3, #10        │ 2 commits; repository updates                │
 │ hercules    │ #2             │ Single-line constant edit                     │
 │ aristotle   │ #6, #8         │ Cal interpretation; profiler analysis         │
-│ hippocrates │ #4, #7         │ 1,990 tests; 1 stale-bound catch             │
+│ hippocrates │ #4, #7         │ 1,200 tests; 1 stale-bound catch             │
 │ socrates    │ #5, #9         │ Cal run; #9 full-cal cancelled at gate       │
 │ marcusaurelius │ #9          │ CLAUDE.md + cal results documented            │
 └─────────────┴────────────────┴──────────────────────────────────────────────┘

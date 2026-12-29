@@ -88,7 +88,7 @@ def test_a_project_scale_replaces_the_generic_one_rather_than_merging():
 # The declaration: policy.roadmap.deadlines and policy.roadmap.pace
 # =============================================================================
 
-GAME_BUILD = {"date": "2027-01-01", "owner": "Evan", "label": "Overall game build",
+FIRST_RELEASE = {"date": "2027-01-01", "owner": "Sam", "label": "First release",
               "recorded": "2026-09-22"}
 
 
@@ -101,30 +101,30 @@ def test_deadlines_and_pace_are_documented():
 
 
 def test_a_project_named_deadline_is_documented_by_its_template():
-    assert policy_mod.is_documented("roadmap.deadlines.game-build")
-    assert policy_mod.is_documented("roadmap.deadlines.game-build.date")
-    assert policy_mod.is_documented("roadmap.deadlines.game-build.scope.values")
-    assert not policy_mod.is_documented("roadmap.deadlines.game-build.dat")
+    assert policy_mod.is_documented("roadmap.deadlines.first-release")
+    assert policy_mod.is_documented("roadmap.deadlines.first-release.date")
+    assert policy_mod.is_documented("roadmap.deadlines.first-release.scope.values")
+    assert not policy_mod.is_documented("roadmap.deadlines.first-release.dat")
     assert not policy_mod.is_documented("roadmap.deadlines.")
     # the template carries the types the type gate checks
-    assert policy_mod.type_problem("roadmap.deadlines.game-build", GAME_BUILD) == ""
-    assert policy_mod.type_problem("roadmap.deadlines.game-build", "2027-01-01") != ""
-    assert policy_mod.type_problem("roadmap.deadlines.game-build.date", "2027-01-01") == ""
-    assert policy_mod.type_problem("roadmap.deadlines.game-build.date", 20270101) != ""
+    assert policy_mod.type_problem("roadmap.deadlines.first-release", FIRST_RELEASE) == ""
+    assert policy_mod.type_problem("roadmap.deadlines.first-release", "2027-01-01") != ""
+    assert policy_mod.type_problem("roadmap.deadlines.first-release.date", "2027-01-01") == ""
+    assert policy_mod.type_problem("roadmap.deadlines.first-release.date", 20270101) != ""
 
 
 def test_only_a_named_entry_is_an_open_child():
-    assert policy_mod.open_child("roadmap.deadlines.game-build")
+    assert policy_mod.open_child("roadmap.deadlines.first-release")
     assert not policy_mod.open_child("roadmap.deadlines")
-    assert not policy_mod.open_child("roadmap.deadlines.game-build.date")
+    assert not policy_mod.open_child("roadmap.deadlines.first-release.date")
     assert not policy_mod.open_child("rubric.extensions")
 
 
 def test_withdraw_is_pure_and_keeps_siblings():
-    raw = {"roadmap": {"deadlines": {"a": dict(GAME_BUILD), "b": dict(GAME_BUILD)},
+    raw = {"roadmap": {"deadlines": {"a": dict(FIRST_RELEASE), "b": dict(FIRST_RELEASE)},
                        "dispatchBuffer": 3}}
     out = policy_mod.withdraw(raw, "roadmap.deadlines.a")
-    assert out == {"roadmap": {"deadlines": {"b": GAME_BUILD}, "dispatchBuffer": 3}}
+    assert out == {"roadmap": {"deadlines": {"b": FIRST_RELEASE}, "dispatchBuffer": 3}}
     assert "a" in raw["roadmap"]["deadlines"]              # pure
     assert policy_mod.withdraw({}, "roadmap.deadlines.a") == {}
 
@@ -149,31 +149,31 @@ def test_iso_date_is_strict(text, expected):
 
 def test_a_valid_deadline_has_no_problems():
     assert policy_mod.deadline_problems({}) == []
-    assert policy_mod.deadline_problems({"game-build": GAME_BUILD}) == []
-    scoped = dict(GAME_BUILD, finishLine="Finish Line C",
+    assert policy_mod.deadline_problems({"first-release": FIRST_RELEASE}) == []
+    scoped = dict(FIRST_RELEASE, finishLine="Finish Line C",
                   scope={"field": "group", "values": ["B1", "B2", "B3", "C"]})
     assert policy_mod.deadline_problems({"game_build-2": scoped}) == []
-    assert policy_mod.deadline_problems({"x": dict(GAME_BUILD, scope={})}) == []
+    assert policy_mod.deadline_problems({"x": dict(FIRST_RELEASE, scope={})}) == []
 
 
 @pytest.mark.parametrize("deadlines, names", [
-    ({"g": dict(GAME_BUILD, date="2027-13-01")}, "g.date"),
-    ({"g": dict(GAME_BUILD, date="01/01/2027")}, "g.date"),
-    ({"g": {k: v for k, v in GAME_BUILD.items() if k != "date"}}, "g.date"),
-    ({"g": {k: v for k, v in GAME_BUILD.items() if k != "owner"}}, "g.owner"),
-    ({"g": dict(GAME_BUILD, owner="  ")}, "g.owner"),
-    ({"g": dict(GAME_BUILD, dat="2027-01-01")}, "unknown field(s) dat"),
-    ({"b3.final": GAME_BUILD}, "b3.final: a deadline id"),
-    ({"-lead": GAME_BUILD}, "-lead: a deadline id"),
-    ({"g": dict(GAME_BUILD, scope={"field": "group", "values": []})}, "g.scope.values"),
-    ({"g": dict(GAME_BUILD, scope={"field": "", "values": ["B3"]})}, "g.scope.field"),
-    ({"g": dict(GAME_BUILD, scope={"field": "group", "values": ["B3"], "x": 1})},
+    ({"g": dict(FIRST_RELEASE, date="2027-13-01")}, "g.date"),
+    ({"g": dict(FIRST_RELEASE, date="01/01/2027")}, "g.date"),
+    ({"g": {k: v for k, v in FIRST_RELEASE.items() if k != "date"}}, "g.date"),
+    ({"g": {k: v for k, v in FIRST_RELEASE.items() if k != "owner"}}, "g.owner"),
+    ({"g": dict(FIRST_RELEASE, owner="  ")}, "g.owner"),
+    ({"g": dict(FIRST_RELEASE, dat="2027-01-01")}, "unknown field(s) dat"),
+    ({"b3.final": FIRST_RELEASE}, "b3.final: a deadline id"),
+    ({"-lead": FIRST_RELEASE}, "-lead: a deadline id"),
+    ({"g": dict(FIRST_RELEASE, scope={"field": "group", "values": []})}, "g.scope.values"),
+    ({"g": dict(FIRST_RELEASE, scope={"field": "", "values": ["B3"]})}, "g.scope.field"),
+    ({"g": dict(FIRST_RELEASE, scope={"field": "group", "values": ["B3"], "x": 1})},
      "g.scope has unknown field(s) x"),
-    ({"g": dict(GAME_BUILD, scope=["B3"])}, "g.scope is a list"),
-    ({"g": dict(GAME_BUILD, recorded="yesterday")}, "g.recorded"),
-    ({"g": dict(GAME_BUILD, label=7)}, "g.label"),
+    ({"g": dict(FIRST_RELEASE, scope=["B3"])}, "g.scope is a list"),
+    ({"g": dict(FIRST_RELEASE, recorded="yesterday")}, "g.recorded"),
+    ({"g": dict(FIRST_RELEASE, label=7)}, "g.label"),
     ({"g": "2027-01-01"}, "g is a string, not a deadline"),
-    (["game-build"], "policy.roadmap.deadlines is a list"),
+    (["first-release"], "policy.roadmap.deadlines is a list"),
 ])
 def test_deadline_validation_names_each_problem(deadlines, names):
     problems = policy_mod.deadline_problems(deadlines)
@@ -216,11 +216,11 @@ def test_validate_reports_deadline_and_pace_problems():
 
 
 def test_policy_set_adds_a_deadline_beside_another(workspace):
-    first = policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(GAME_BUILD), "--apply")
+    first = policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(FIRST_RELEASE), "--apply")
     assert first.returncode == 0, first.stdout + first.stderr
     alpha_bytes = json.dumps(manifest(workspace)["policy"]["roadmap"]["deadlines"]["alpha"])
     second = policy_set(workspace, "roadmap.deadlines.beta",
-                        json.dumps(dict(GAME_BUILD, date="2027-06-30")), "--apply")
+                        json.dumps(dict(FIRST_RELEASE, date="2027-06-30")), "--apply")
     assert second.returncode == 0, second.stdout + second.stderr
     deadlines = manifest(workspace)["policy"]["roadmap"]["deadlines"]
     assert sorted(deadlines) == ["alpha", "beta"]
@@ -228,11 +228,11 @@ def test_policy_set_adds_a_deadline_beside_another(workspace):
 
 
 def test_policy_set_moves_one_date(workspace):
-    policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(GAME_BUILD), "--apply")
+    policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(FIRST_RELEASE), "--apply")
     moved = policy_set(workspace, "roadmap.deadlines.alpha.date", '"2027-02-01"', "--apply")
     assert moved.returncode == 0, moved.stdout + moved.stderr
     assert manifest(workspace)["policy"]["roadmap"]["deadlines"]["alpha"] == \
-        dict(GAME_BUILD, date="2027-02-01")
+        dict(FIRST_RELEASE, date="2027-02-01")
 
 
 def test_setting_a_field_of_an_undeclared_deadline_is_refused(workspace):
@@ -246,15 +246,15 @@ def test_setting_a_field_of_an_undeclared_deadline_is_refused(workspace):
 def test_policy_set_refuses_an_invalid_deadline_and_writes_nothing(workspace):
     before = snapshot_tree(str(workspace))
     refused = policy_set(workspace, "roadmap.deadlines.alpha",
-                         json.dumps(dict(GAME_BUILD, date="2027-13-01")), "--apply")
+                         json.dumps(dict(FIRST_RELEASE, date="2027-13-01")), "--apply")
     assert refused.returncode != 0
     assert "alpha.date" in refused.stdout + refused.stderr
     assert snapshot_tree(str(workspace)) == before
 
 
 def test_null_withdraws_a_deadline(workspace):
-    policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(GAME_BUILD), "--apply")
-    policy_set(workspace, "roadmap.deadlines.beta", json.dumps(GAME_BUILD), "--apply")
+    policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(FIRST_RELEASE), "--apply")
+    policy_set(workspace, "roadmap.deadlines.beta", json.dumps(FIRST_RELEASE), "--apply")
     preview = policy_set(workspace, "roadmap.deadlines.alpha", "null")
     assert preview.returncode == 0, preview.stdout + preview.stderr
     assert "withdraw" in preview.stdout
@@ -279,7 +279,7 @@ def test_null_is_still_refused_where_it_withdraws_nothing(workspace):
 
 
 def test_policy_set_reads_the_value_back(workspace):
-    applied = policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(GAME_BUILD), "--apply")
+    applied = policy_set(workspace, "roadmap.deadlines.alpha", json.dumps(FIRST_RELEASE), "--apply")
     assert applied.returncode == 0, applied.stdout + applied.stderr
     assert "verified: read back from disk" in applied.stdout
     as_json = policy_set(workspace, "roadmap.deadlines.alpha.owner", '"Owner Two"', "--apply",
@@ -309,15 +309,15 @@ import datetime as _dt  # noqa: E402
 from tools.governance import deadlines as deadlines_mod  # noqa: E402
 from tools.governance import registry as registry_mod  # noqa: E402
 
-GOG_ROADMAP = """# Gloves of Glory — Project Roadmap
+SAMPLE_ROADMAP = """# Example — Project Roadmap
 
 ## Finish Line B — Target (Graduated B1 / B2 / B3)
 
-### Finish Line B1 — Kinetic foundation + locked Strategy/Focus handoff
+### Finish Line B1 — Accounts + sign-in
 
-### Finish Line B3 — Engine + full strategic layer + UX + career/medical layer
+### Finish Line B3 — Orders + payments + reports
 
-### Finish Line C — The Living Game online
+### Finish Line C — Public launch
 
 ```markdown
 ## Finish Line Z — an example inside a fence, not a definition
@@ -337,8 +337,8 @@ def declare(root, **entries):
 
 
 def anchor(root, finish_line, newline="\n"):
-    roadmap_file(root).write_bytes(GOG_ROADMAP.replace("\n", newline).encode("utf-8"))
-    declare(root, g=dict(GAME_BUILD, finishLine=finish_line))
+    roadmap_file(root).write_bytes(SAMPLE_ROADMAP.replace("\n", newline).encode("utf-8"))
+    declare(root, g=dict(FIRST_RELEASE, finishLine=finish_line))
     reg = registry_mod.load(str(root))
     usable, _ = deadlines_mod.declared(policy_mod.load(reg.policy))
     return deadlines_mod.anchor_findings(reg, usable)
@@ -350,9 +350,9 @@ def test_a_finish_line_matches_its_heading(workspace, finish_line):
 
 
 def test_a_shorter_finish_line_does_not_match_a_longer_heading(workspace):
-    roadmap = GOG_ROADMAP.replace("## Finish Line B — Target (Graduated B1 / B2 / B3)\n", "")
+    roadmap = SAMPLE_ROADMAP.replace("## Finish Line B — Target (Graduated B1 / B2 / B3)\n", "")
     roadmap_file(workspace).write_text(roadmap, encoding="utf-8", newline="\n")
-    declare(workspace, g=dict(GAME_BUILD, finishLine="Finish Line B"))
+    declare(workspace, g=dict(FIRST_RELEASE, finishLine="Finish Line B"))
     reg = registry_mod.load(str(workspace))
     usable, _ = deadlines_mod.declared(policy_mod.load(reg.policy))
     findings = deadlines_mod.anchor_findings(reg, usable)
@@ -367,7 +367,7 @@ def test_a_heading_inside_a_fence_does_not_count(workspace, newline):
 
 
 def test_an_unanchored_deadline_is_info(workspace):
-    declare(workspace, g=GAME_BUILD)
+    declare(workspace, g=FIRST_RELEASE)
     reg = registry_mod.load(str(workspace))
     usable, _ = deadlines_mod.declared(policy_mod.load(reg.policy))
     findings = deadlines_mod.anchor_findings(reg, usable)
@@ -376,7 +376,7 @@ def test_an_unanchored_deadline_is_info(workspace):
 
 
 def test_no_registered_roadmap_is_a_missing_finish_line(workspace):
-    declare(workspace, g=dict(GAME_BUILD, finishLine="Finish Line C"))
+    declare(workspace, g=dict(FIRST_RELEASE, finishLine="Finish Line C"))
     path = workspace / "Virtuoso" / "workspace-layout.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["roles"].pop("roadmap")
@@ -389,7 +389,7 @@ def test_no_registered_roadmap_is_a_missing_finish_line(workspace):
 
 
 def test_deadline_findings_never_change_the_registry_status(workspace):
-    declare(workspace, g=dict(GAME_BUILD, finishLine="Finish Line Nowhere"))
+    declare(workspace, g=dict(FIRST_RELEASE, finishLine="Finish Line Nowhere"))
     completed = run(PREFLIGHT, "--root", str(workspace), "--mode", "check", "--quiet")
     assert "virtuoso-status: ready" in completed.stdout
     assert "; 1 finding" in completed.stdout
@@ -397,14 +397,14 @@ def test_deadline_findings_never_change_the_registry_status(workspace):
 
 def test_declared_skips_an_invalid_entry_whole_and_reports_it():
     declared, problems = deadlines_mod.declared(policy_mod.load({"roadmap": {"deadlines": {
-        "good": GAME_BUILD, "bad": dict(GAME_BUILD, date="soon")}}}))
+        "good": FIRST_RELEASE, "bad": dict(FIRST_RELEASE, date="soon")}}}))
     assert [d.id for d in declared] == ["good"]
     assert len(problems) == 1 and "bad.date" in problems[0]
 
 
 def test_declared_sorts_by_date():
     declared, _ = deadlines_mod.declared(policy_mod.load({"roadmap": {"deadlines": {
-        "late": dict(GAME_BUILD, date="2027-06-01"), "early": GAME_BUILD}}}))
+        "late": dict(FIRST_RELEASE, date="2027-06-01"), "early": FIRST_RELEASE}}}))
     assert [d.id for d in declared] == ["early", "late"]
 
 
@@ -416,14 +416,14 @@ ON = _dt.date(2026, 9, 23)
 
 
 def _deadline(key, date):
-    return deadlines_mod.Deadline(id=key, date=_dt.date.fromisoformat(date), owner="Evan")
+    return deadlines_mod.Deadline(id=key, date=_dt.date.fromisoformat(date), owner="Sam")
 
 
 @pytest.mark.parametrize("usable, problems, findings, state", [
     ([], [], [], "none declared"),
     ([], ["policy.roadmap.deadlines.g.date \"soon\" is not a YYYY-MM-DD calendar date"], [],
      "invalid (policy.roadmap.deadlines.g.date \"soon\" is not a YYYY-MM-DD calendar date)"),
-    ([_deadline("game-build", "2027-01-01")], [], [], "game-build 2027-01-01 (100 days)"),
+    ([_deadline("first-release", "2027-01-01")], [], [], "first-release 2027-01-01 (100 days)"),
     ([_deadline("g", "2026-09-24")], [], [], "g 2026-09-24 (1 day)"),
     ([_deadline("g", "2026-09-23")], [], [], "g 2026-09-23 (due today)"),
     ([_deadline("g", "2026-09-20")], [], [], "g 2026-09-20 (passed 3 days ago)"),
@@ -432,22 +432,22 @@ def _deadline(key, date):
      [], [], "3 declared; next b 2027-01-01 (100 days)"),
     ([_deadline("a", "2026-09-01"), _deadline("b", "2026-09-10")], [], [],
      "2 declared; latest b 2026-09-10 (passed 13 days ago)"),
-    ([_deadline("game-build", "2027-01-01")], [], ["f"], "game-build 2027-01-01 (100 days); 1 finding"),
-    ([_deadline("game-build", "2027-01-01")], ["p"], ["f"],
-     "game-build 2027-01-01 (100 days); 2 findings"),
+    ([_deadline("first-release", "2027-01-01")], [], ["f"], "first-release 2027-01-01 (100 days); 1 finding"),
+    ([_deadline("first-release", "2027-01-01")], ["p"], ["f"],
+     "first-release 2027-01-01 (100 days); 2 findings"),
 ])
 def test_summary_forms(usable, problems, findings, state):
     assert deadlines_mod.summary(usable, problems, findings, ON) == state
 
 
-FAR = dict(GAME_BUILD, date="2099-01-01", finishLine="Finish Line C")
+FAR = dict(FIRST_RELEASE, date="2099-01-01", finishLine="Finish Line C")
 LINE_RE = r"(?m)^deadlines: g 2099-01-01 \(\d+ days\)$"
 
 
 @pytest.mark.parametrize("mode", ["check", "detect", "repair"])
 @pytest.mark.parametrize("quiet", [True, False])
 def test_the_deadline_line_is_printed_in_every_mode_and_survives_quiet(workspace, mode, quiet):
-    roadmap_file(workspace).write_text(GOG_ROADMAP, encoding="utf-8", newline="\n")
+    roadmap_file(workspace).write_text(SAMPLE_ROADMAP, encoding="utf-8", newline="\n")
     declare(workspace, g=FAR)
     args = ["--root", str(workspace), "--mode", mode] + (["--quiet"] if quiet else [])
     completed = run(PREFLIGHT, *args)
@@ -476,7 +476,7 @@ def test_the_two_line_contract_is_unchanged(workspace):
 
 
 def test_preflight_json_carries_deadlines(workspace):
-    roadmap_file(workspace).write_text(GOG_ROADMAP, encoding="utf-8", newline="\n")
+    roadmap_file(workspace).write_text(SAMPLE_ROADMAP, encoding="utf-8", newline="\n")
     declare(workspace, g=FAR)
     completed = run(PREFLIGHT, "--root", str(workspace), "--mode", "check", "--json")
     payload = json.loads(completed.stdout[completed.stdout.index("{"):])

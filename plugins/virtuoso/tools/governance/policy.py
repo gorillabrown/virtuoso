@@ -245,7 +245,7 @@ def lessons_problems(section) -> list[str]:
 
 
 #: What one deadline holds. The children of ``roadmap.deadlines`` are named by the
-#: project (``game-build``), so the defaults cannot list them; this template
+#: project (``first-release``), so the defaults cannot list them; this template
 #: documents their fields and the type each takes, for :func:`documented_default`
 #: and :func:`type_problem`, exactly as ``DEFAULTS`` does for every other key.
 DEADLINE_TEMPLATE: dict = {
@@ -258,8 +258,8 @@ DEADLINE_TEMPLATE: dict = {
 }
 
 #: Documented mappings whose keys a project names. A child of one is documented
-#: by its template: ``roadmap.deadlines.game-build.date`` is a string, and
-#: ``roadmap.deadlines.game-build.dat`` is nothing at all.
+#: by its template: ``roadmap.deadlines.first-release.date`` is a string, and
+#: ``roadmap.deadlines.first-release.dat`` is nothing at all.
 OPEN_MAPPINGS: dict = {"roadmap.deadlines": DEADLINE_TEMPLATE}
 
 #: A deadline id is one segment of a dotted policy key, so it cannot hold a dot.
@@ -381,7 +381,7 @@ def is_documented(path: str) -> bool:
 
 def open_child(path: str) -> bool:
     """Whether ``path`` names one project-named entry of an :data:`OPEN_MAPPINGS`
-    key: ``roadmap.deadlines.game-build``, not the mapping itself or a field of it."""
+    key: ``roadmap.deadlines.first-release``, not the mapping itself or a field of it."""
     parent, _, leaf = path.rpartition(".")
     return bool(leaf) and parent in OPEN_MAPPINGS
 

@@ -127,7 +127,7 @@ final plan that governs execution.
 ```
 ## Task Plan (single parent chat — child workers allowed)
 ✓ 1. Zeus: Load spec, build plan, assign owners                [cross-cutting]
-□ 2. hercules-worker: Modify calc_defense_effectiveness() — WEIGHT 3.0→2.0 [bounded]
+□ 2. hercules-worker: Modify calc_shipping_cost() — WEIGHT 3.0→2.0 [bounded]
 □ 3. hermes-worker: Update constants.toml default                      [mechanical]
 □ 4. hippocrates-worker: Run fast test suite — all shards pass         [mechanical]
 □ 5. hippocrates-worker: Run the full verification sweep                   [mechanical]

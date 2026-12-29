@@ -1,6 +1,6 @@
 # Claude Code host fixtures
 
-Captured 2026-10-22 on the owner's Windows machine, Claude Code 2.1.309 (headless captures) and
+Captured 2026-10-22 on a Windows machine, Claude Code 2.1.309 (headless captures) and
 2.1.304 (desktop specimen records), for VIR-051 *Must verify* items 3 and 4. They are test input
 for `tools/governance/hosts/claude_code.py`.
 
@@ -20,7 +20,7 @@ for `tools/governance/hosts/claude_code.py`.
   |---|---|
   | `<home>` | the user profile |
   | `<cwd>` | the scratch capture folder |
-  | `<repo>` | the private dev clone |
+  | `<repo>` | a development clone |
   | `<projects>\<other-project>` | other project folders |
   | `<project-folder>` | the transcript folder for the capture runs |
   | `<project-folder-specimen>` | the transcript folder for the desktop specimen |
